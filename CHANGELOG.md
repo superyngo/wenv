@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-09
+
+- docs: agent instruction file is `AGENTS.md`; `CLAUDE.md` is the single line `@AGENTS.md` (repo-guides `docs.instruction-file`, wensdev T11); the old link-only `CLAUDE.md` was not loaded by Claude Code
+
 ### 2026-11-20
 
 - docs: repo-docs wave B — `plan/BACKLOG.md` reshaped to the living-backlog template (IDs, Pending verification / Awaiting external / Watching; B1 widened to stale `//!` docs; B4 audit-probe and B5 `rust_out` decisions added); `AGENTS.md` architecture tree and `value` rules replaced by links to `ARCHITECTURE.md`/`ENTRY_MODEL.md` (stack moved to `ARCHITECTURE.md`); README key-binding table replaced by a glossary-term summary linking `KEYMAP.md`; `.gitignore` narrows `docs/tmp/` to `docs/tmp/*-scratch/`.
