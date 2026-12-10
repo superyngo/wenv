@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-10
+
+- docs: adopt repo-guides 4.0.0, replacing the frozen repo-docs: `CONTEXT.md` carries `Guide: repo-guides 4.0.0`; `AGENTS.md` is the template-v6 instruction index (pins every MUST conduct rule of the `dev` profile: `conduct.*`, `dev.plan-before-code`, `dev.bugfix-report`; workflow steps that restate pinned or profile rules are dropped; the change checks and the read-before-parser rule stay as `## This repo` lines); build/lint/test commands, code style and testing conventions moved from `AGENTS.md` to `docs/reference/development.md` (indexed in `docs/reference/README.md`); no `Overrides:` lines and no new ADRs; `CLAUDE.md` is `@AGENTS.md`.
+
 ### 2026-12-09
 
 - docs: agent instruction file is `AGENTS.md`; `CLAUDE.md` is the single line `@AGENTS.md` (repo-guides `docs.instruction-file`, wensdev T11); the old link-only `CLAUDE.md` was not loaded by Claude Code

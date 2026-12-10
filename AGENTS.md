@@ -1,135 +1,29 @@
-# AGENTS.md
+<!-- repo-guides template instructions v6 @4.0.0 -->
+# AGENTS — wenv
 
-Instructions for AI coding agents working in this repository. Documentation starts at
-[CONTEXT.md](CONTEXT.md); reference facts live in `docs/reference/`, not here.
+Start at [CONTEXT.md](CONTEXT.md). Guide: repo-guides 4.0.0, Profile: dev.
+Follow the conduct of that profile (`repo-guides` skill, references/profiles/dev.md).
+User-level instructions win a contradiction with this file, except for `conduct.no-destroy`,
+`conduct.no-secrets`, `conduct.backup-outside-git`, and `ops.remote-gate`: there the stricter applies.
 
-## Project
+## Pinned MUST rules
 
-**wenv** — Rust CLI/TUI for shell config files. Stack and module map: [docs/reference/ARCHITECTURE.md](docs/reference/ARCHITECTURE.md).
+- `conduct.record-now` — write findings, decisions, follow-ups to their file in the same turn.
+- `conduct.align-done` — state facts, unknowns, what done looks like and how it is checked; confirm understanding before execution (pure questions exempt).
+- `conduct.approve-change` — every change waits for explicit approval, except kinds listed under `## Authorized without asking`; an approved plan covers only its listed steps.
+- `conduct.scratch-not-evidence` — committed docs never cite gitignored scratch.
+- `conduct.no-destroy` — no permanent deletion unless the owner names it; trash or archive.
+- `conduct.verify-real` — claim done only after checking the real result, not an exit code.
+- `conduct.no-secrets` — no secret written or printed; never guess one; ask the owner.
+- `conduct.backup-outside-git` — back up anything git does not track before changing it.
+- `conduct.task-commit` — each task ends with its changelog entry, docs, and one commit before the next.
+- `conduct.service-inbox` — if the repo has or reads a service inbox, triage it at session start, before other work.
+- `dev.plan-before-code` — before writing code, present the plan (files, approach, checks) and wait for approval.
+- `dev.bugfix-report` — a bug fix starts with a diagnosis report that ends the turn and waits for approval; no fix is exempt.
 
-## Build / Lint / Test Commands
+## This repo
 
-```bash
-cargo check                          # Fast syntax/type check
-cargo clippy -- -D warnings          # Lint (warnings as errors)
-cargo fmt -- --check                 # Check formatting (do not auto-format)
-cargo fmt                            # Auto-format
-cargo test                           # All tests
-cargo test --lib                     # Library unit tests only
-cargo test <test_name>               # Single test by name substring
-cargo test --lib <test_name>         # Single lib test
-cargo test --test tui_logic_tests    # Single integration test file
-cargo test -- --nocapture            # Tests with stdout visible
-cargo build --release                # Optimized release binary
-cargo run -- --shell bash            # Run TUI with specific shell
-```
-
-**Always run `cargo clippy -- -D warnings` and `cargo fmt -- --check` after making changes.**
-
-## Code Style
-
-### Formatting
-- No `rustfmt.toml` or `rust-toolchain.toml` — use Rust defaults (`rustfmt`).
-- Soft line length ~100 chars. Break long lines at natural boundaries.
-- Trailing commas in struct/vec literals; not required in match arms.
-- Early returns preferred over deep nesting.
-
-### Imports
-Three groups separated by blank lines:
-1. External crates (`anyhow`, `clap`, `crossterm`, `ratatui`, `regex`, ...)
-2. `std` library (`std::path::PathBuf`, `std::collections::HashMap`, ...)
-3. `crate::` internal imports
-
-```rust
-use anyhow::Result;
-use crossterm::event::{self, Event};
-
-use std::collections::VecDeque;
-use std::io;
-
-use crate::model::profile::{ListItem, ShellProfile};
-use crate::tui::keys::Action;
-```
-
-Use multi-path imports for the same module (`use a::{X, Y, Z}`). Avoid wildcard imports.
-
-### Naming
-- **Structs/Enums/Traits**: `PascalCase` (`ShellProfile`, `EntryType`, `Parser`)
-- **Functions/Methods/Variables/Fields**: `snake_case` (`load_config`, `scroll_offset`)
-- **Constants/Statics**: `SCREAMING_SNAKE_CASE` (`MAX_UNDO_HISTORY`, `ALIAS_SINGLE_RE`)
-- **Modules**: `snake_case` directories with `mod.rs`
-
-### Types
-- `String` for struct fields, `&str` for function parameters.
-- `&'static str` for compile-time fixed strings (i18n keys, config keys).
-- `PathBuf` for owned paths, `&Path` for borrowed.
-- `Option<usize>` for nullable line numbers.
-- Explicit annotations on signatures; inference for locals.
-
-### Visibility
-- Private submodules (`mod foo;`) with selective re-exports (`pub use foo::Bar;`).
-- Public fields directly on structs — no getter/setter boilerplate.
-- Module directories use `mod.rs` exclusively (no `foo.rs` + `foo/` pattern).
-
-### Error Handling
-- `anyhow::Result<T>` + `?` operator everywhere. `thiserror` is declared but unused.
-- `anyhow::anyhow!()` for error messages, `anyhow::bail!()` for early returns with errors.
-- `eprintln!()` for non-fatal user-facing warnings.
-
-### Comments
-- `//!` module doc on every file (brief one-liner).
-- `///` doc comments on all public items (structs, enums, traits, functions, constants).
-- `//` inline comments sparingly, only for non-obvious logic.
-- Enum/struct field comments on the same line: `Code,    // Raw code lines`.
-- Language: English.
-
-### Patterns
-- **Clap**: derive API with `#[command]` and `#[arg]` attributes.
-- **Trait objects**: factory functions returning `Box<dyn Trait>` (Parser, Formatter).
-- **Builder on Entry**: `Entry::new(...).with_line_number(n).with_end_line(n)`.
-- **Action enum + match**: TUI key events mapped to `Action` enum, dispatched via `match`.
-- **lazy_static!**: for compile-once regex patterns.
-- **OnceLock**: for global single-init state (i18n messages).
-- **cfg!(windows) / cfg!(unix)**: for platform-specific code.
-
-## Testing
-
-### Unit Tests
-Inline `#[cfg(test)] mod tests` at the bottom of source files. Use `use super::*;`.
-
-### Integration Tests
-In `tests/` directory. Import from crate root: `use wenv::model::...`.
-
-### Naming
-`test_<unit_under_test>_<scenario>` — descriptive names are expected.
-
-```rust
-#[test]
-fn test_entry_merge_trailing_comment_absorbs_blank() { ... }
-#[test]
-fn test_build_visible_list_collapsed() { ... }
-```
-
-### Assertions
-`assert_eq!`, `assert!`, `matches!`. No custom assertion macros.
-
-### Running a Single Test
-```bash
-cargo test test_entry_merge              # By substring match
-cargo test --lib test_pending_block      # Lib tests only
-cargo test --test profile_tests          # Specific integration file
-```
-
-## Parsers and `Entry.value`
-
-Read [docs/reference/ENTRY_MODEL.md](docs/reference/ENTRY_MODEL.md) (raw-syntax and newline rules)
-before touching parsers or `Entry.value`.
-
-## Workflow
-
-1. Confirm you understand the intent before proceeding.
-2. Check `git status` for new feature work — confirm sync with remote.
-3. Implement precisely what is needed — no over-engineering.
-4. Run `cargo clippy -- -D warnings && cargo fmt -- --check && cargo test` after changes.
-5. Add a `CHANGELOG.md` entry under `## [Unreleased]` → `### YYYY-MM-DD`, and update `README.md`
-   and affected `docs/` files (see [CONTEXT.md](CONTEXT.md)).
+- **wenv** — Rust CLI/TUI for shell config files. Stack and module map: [docs/reference/ARCHITECTURE.md](docs/reference/ARCHITECTURE.md).
+- Build, lint and test commands, code style and testing conventions: [docs/reference/development.md](docs/reference/development.md); code follows the conventions there.
+- After changes, `cargo clippy -- -D warnings`, `cargo fmt -- --check` and `cargo test` must pass ([docs/reference/development.md](docs/reference/development.md)).
+- Read [docs/reference/ENTRY_MODEL.md](docs/reference/ENTRY_MODEL.md) (raw-syntax and newline rules) before touching parsers or `Entry.value`.

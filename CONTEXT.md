@@ -2,6 +2,7 @@
 
 Documentation entry point for wenv. Start with the [glossary](docs/reference/glossary.md).
 
+Guide: repo-guides 4.0.0
 Profile: dev
 
 | Folder | Holds | Canonical? | Lifecycle |
