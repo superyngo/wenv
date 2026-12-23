@@ -327,6 +327,8 @@ jobs:
           else
             TAG_NAME=${GITHUB_REF#refs/tags/}
             echo "Tag push event: $TAG_NAME"
+            # actions/checkout 會把 annotated tag 換成 commit，重新抓取才讀得到註解
+            git fetch --force origin "refs/tags/$TAG_NAME:refs/tags/$TAG_NAME"
           fi
           
           # 輸出 tag 名稱供後續步驟使用
