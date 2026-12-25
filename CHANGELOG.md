@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - - fix: heredocs, quoted text and `\` continuations over several lines stay in one entry in Bash and Zsh files; what is inside them no longer shows up as entries or ends the function or block around it (audit M5)
 - - fix: Bash and Zsh functions with `-`, `.`, `:`, `+` or `@` in their name, or a body in parentheses, are one function entry (audit M5)
 - - fix: changing the file list in wenv keeps paths another program added to `config.toml` in the meantime, and no longer resets the lists of other shells (B23)
+- - docs: close backlog rows B17 and B23 and the plan for joined lines and the shared config
 
 ### 2026-12-23
 

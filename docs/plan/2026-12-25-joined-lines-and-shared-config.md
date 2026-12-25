@@ -1,5 +1,5 @@
 # Lines that belong together, and config changes by other programs
-Status: In progress (approved 2026-12-25)
+Status: Shipped (2026-12-25)
 
 Closes backlog B17 (audit M5) and B23. Findings: [audit](../audit/2026-12-25-code-audit.md), [backlog](BACKLOG.md).
 Both were reproduced on 2026-12-25 through the library, at `efeb763`.
@@ -68,3 +68,8 @@ discard unsaved edits of that file.
 ## Risk
 Commit 1 changes how existing files are split. Files on disk do not change by it, but entries can become larger.
 PowerShell is not touched.
+
+## Result
+Commits `3402fa7`, `5066f30`, `cbf1332`. 1,017 scripts compared: 123 split differently, 0 rebuild failures, no script
+gained a broken entry; in those 123, entries that fail `bash -n` or `zsh -n` fell from 445 to 82. 300,000 random
+inputs: no panic, no mismatch. Found on the way and left open: B24, B25.
