@@ -466,3 +466,115 @@ fn removing_a_group_drops_its_edits_even_when_the_file_is_gone() {
     app.handle_action(Action::Confirm).unwrap();
     assert!(app.profile.files.is_empty());
 }
+
+/// Rewrite the config of `app` by hand, with comments, unknown keys and the paths `names`.
+fn commented_config(app: &TuiApp, h: &Home, names: &[&str]) -> String {
+    let mut text =
+        "# mine\n[ui]\nlanguage = \"en\" # lang\n\n[files.bash]\npaths = [\n".to_string();
+    for n in names {
+        let p = h.td.path().join(n);
+        text += &format!("  # above {n}\n  '{}', # beside {n}\n", p.display());
+    }
+    text += "]\n\n[other]\nkey = 1 # kept\n";
+    std::fs::write(&app.config.source_path, &text).unwrap();
+    text
+}
+
+/// Move the file under the cursor one place down.
+fn move_file_down(app: &mut TuiApp, p: &Path) {
+    go_to_header(app, p);
+    app.handle_action(Action::StartMove).unwrap();
+    app.handle_action(Action::NavigateDown).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+}
+
+#[test]
+fn config_changes_keep_comments_and_unknown_keys() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let c = h.file("c", "alias c=1\n");
+    let mut app = h.app(&[&a, &b]);
+    let line = |p: &Path, n: &str| format!("  '{}', # beside {n}\n", p.display());
+    let text = commented_config(&app, &h, &["a", "b"]);
+    let cfg = app.config.source_path.clone();
+
+    add_file(&mut app, &c);
+    let new = format!("  \"{}\",\n", c.display());
+    let added = text.replace("]\n\n[other]", &format!("{new}]\n\n[other]"));
+    assert_eq!(read(&cfg), added);
+
+    remove_from_config(&mut app, &c);
+    assert_eq!(read(&cfg), text);
+
+    move_file_down(&mut app, &a);
+    let (a_lines, b_lines) = (
+        format!("  # above a\n{}", line(&a, "a")),
+        format!("  # above b\n{}", line(&b, "b")),
+    );
+    let moved = text.replace(
+        &format!("{a_lines}{b_lines}"),
+        &format!("{b_lines}{a_lines}"),
+    );
+    assert_ne!(moved, text);
+    assert_eq!(read(&cfg), moved);
+
+    remove_from_config(&mut app, &a);
+    assert_eq!(read(&cfg), moved.replace(&line(&a, "a"), ""));
+}
+
+#[test]
+fn broken_config_on_disk_is_not_overwritten() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let x = h.file("g/x", "alias x=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let c = h.file("c", "alias c=1\n");
+    let mut app = h.app(&[&a, &b, &h.td.path().join("g")]);
+    let paths = app.config.files["bash"].paths.clone();
+    let cfg = app.config.source_path.clone();
+    std::fs::write(&cfg, "[files.bash\n").unwrap();
+
+    let failed = |app: &mut TuiApp, step: &str| {
+        assert_eq!(read(&cfg), "[files.bash\n", "{step}");
+        assert_eq!(app.config.files["bash"].paths, paths, "{step}");
+        let files: Vec<_> = app.profile.files.iter().map(|f| f.path.clone()).collect();
+        assert_eq!(files, [a.clone(), b.clone(), x.clone()], "{step}");
+        let msg = app.message.take().unwrap_or_default();
+        assert!(msg.contains("TOML parse error"), "{step}: {msg}");
+        assert_eq!(app.mode, AppMode::Normal, "{step}");
+    };
+    remove_from_config(&mut app, &a);
+    failed(&mut app, "remove");
+    move_file_down(&mut app, &a);
+    failed(&mut app, "reorder");
+    app.cursor = app
+        .visible_items
+        .iter()
+        .position(|it| matches!(it, ListItem::DirHeader(_)))
+        .unwrap();
+    app.handle_action(Action::Delete).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    failed(&mut app, "remove group");
+    app.handle_action(Action::AddFile).unwrap();
+    app.text_input.as_mut().unwrap().value = c.display().to_string();
+    let _ = app.handle_action(Action::Confirm);
+    app.mode = AppMode::Normal;
+    assert_eq!(read(&cfg), "[files.bash\n");
+    assert_eq!(app.config.files["bash"].paths, paths);
+}
+
+#[test]
+fn config_keeps_its_line_endings_and_bom() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let mut app = h.app(&[&a, &b]);
+    let text = commented_config(&app, &h, &["a", "b"]);
+    let cfg = app.config.source_path.clone();
+    let windows = |s: &str| format!("\u{feff}{}", s.replace('\n', "\r\n"));
+    std::fs::write(&cfg, windows(&text)).unwrap();
+    remove_from_config(&mut app, &b);
+    let line = format!("  '{}', # beside b\n", b.display());
+    assert_eq!(read(&cfg), windows(&text.replace(&line, "")));
+}

@@ -70,12 +70,14 @@ impl TuiApp {
                     .map(|(pat, _paths)| pat);
 
                     if let Some(files_config) = self.config.files.get_mut(&shell_key) {
+                        let old_paths = files_config.paths.clone();
                         // Remove the matching pattern from config
                         if let Some(pat) = &raw_pattern {
                             files_config.paths.retain(|p| p != pat);
                         }
 
                         if let Err(e) = self.config.save() {
+                            self.restore_config_paths(old_paths);
                             self.message = Some(self.messages.fmt("msg_config_save_error", &[&e]));
                         } else {
                             // Rebuild the profile from the updated config. This keeps
@@ -102,10 +104,13 @@ impl TuiApp {
             AppMode::ConfirmRemoveGroup => {
                 if let Some(pattern) = self.pending_remove_group_pattern.take() {
                     let shell_key = self.shell_key.clone();
+                    let mut old_paths = Vec::new();
                     if let Some(files_config) = self.config.files.get_mut(&shell_key) {
+                        old_paths = files_config.paths.clone();
                         files_config.paths.retain(|p| p != &pattern);
                     }
                     if let Err(e) = self.config.save() {
+                        self.restore_config_paths(old_paths);
                         self.message = Some(self.messages.fmt("msg_config_save_error", &[&e]));
                     } else {
                         self.selection.clear();

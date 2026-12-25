@@ -2100,6 +2100,7 @@ dependencies = [
  "serde",
  "tempfile",
  "toml",
+ "toml_edit",
  "trash",
  "unicode-width 0.1.14",
 ]

@@ -250,8 +250,10 @@ impl TuiApp {
                 return;
             }
             let (sp, tp) = (src_pat.unwrap().0, tgt_pat.unwrap().0);
+            let mut old_paths = Vec::new();
             if let Some(files_config) = self.config.files.get_mut(&shell_key) {
                 let paths = &mut files_config.paths;
+                old_paths = paths.clone();
                 if let (Some(from), Some(to)) = (
                     paths.iter().position(|p| *p == sp),
                     paths.iter().position(|p| *p == tp),
@@ -263,6 +265,7 @@ impl TuiApp {
                 }
             }
             if let Err(e) = self.config.save() {
+                self.restore_config_paths(old_paths);
                 self.message = Some(self.messages.fmt("msg_failed_save_config", &[&e]));
             }
             // Expanded states were saved by index; carry them across the reload by identity

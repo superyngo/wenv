@@ -125,16 +125,26 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Write the path lists into the config file, keeping the rest of it as it is on disk.
+    /// A missing file is written in full; one that cannot be parsed is left alone.
     pub fn save(&mut self) -> anyhow::Result<()> {
         if let Some(parent) = self.source_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let serialized = toml::to_string_pretty(self)?;
-        crate::utils::fs::atomic_write(
-            &self.source_path,
-            serialized.as_bytes(),
-            Some(&self.backup_dir()),
-        )?;
+        let bytes = match std::fs::read(&self.source_path) {
+            Ok(bytes) => {
+                let (text, format) = crate::utils::text::TextFormat::decode(&bytes)?;
+                format.encode(&crate::config::paths_edit::update_paths(
+                    &text,
+                    &self.files,
+                )?)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                toml::to_string_pretty(self)?.into_bytes()
+            }
+            Err(e) => return Err(e.into()),
+        };
+        crate::utils::fs::atomic_write(&self.source_path, &bytes, Some(&self.backup_dir()))?;
         Ok(())
     }
 }

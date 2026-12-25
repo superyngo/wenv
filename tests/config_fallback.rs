@@ -39,11 +39,12 @@ fn save_writes_to_source_path() {
 
     // Keep the test out of the real ~/.config/wenv/backups
     cfg.backup_dir = Some(dir.path().join("backups"));
-    cfg.ui.language = "zh-TW".into();
+    let zsh = cfg.files.get_mut("zsh").unwrap();
+    zsh.paths.push("~/added".into());
     cfg.save().unwrap();
 
     let s = fs::read_to_string(&target).unwrap();
-    assert!(s.contains("zh-TW"));
+    assert!(s.contains("~/added"));
 }
 
 #[test]

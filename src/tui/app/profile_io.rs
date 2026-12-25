@@ -77,6 +77,13 @@ impl TuiApp {
         Ok(())
     }
 
+    /// Take back a change to the path list that could not be saved.
+    pub(super) fn restore_config_paths(&mut self, paths: Vec<String>) {
+        if let Some(files_config) = self.config.files.get_mut(&self.shell_key) {
+            files_config.paths = paths;
+        }
+    }
+
     pub(super) fn reload_profile(&mut self) -> Result<()> {
         // Load first: a failure must leave the current files and their unsaved edits alone
         let mut new_profile =
