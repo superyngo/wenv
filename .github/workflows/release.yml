@@ -319,10 +319,13 @@ jobs:
 
       - name: Get tag message
         id: tag_message
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_INPUT: ${{ github.event.inputs.tag }}
         run: |
           # 獲取當前 tag 名稱（支持手動觸發和 push tag）
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG_NAME="${{ github.event.inputs.tag }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG_NAME="$TAG_INPUT"
             echo "Manual trigger with tag: $TAG_NAME"
           else
             TAG_NAME=${GITHUB_REF#refs/tags/}

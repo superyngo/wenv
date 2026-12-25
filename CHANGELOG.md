@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - test: the startup prompts for missing files are covered by tests; their code moved from `src/main.rs` to `src/cli/startup.rs` (audit M7, B19)
 - refactor: remove unused code: the `cache.toml` module, the `formatter` module and two helpers; an existing `cache.toml` is left alone (audit L4)
 - perf: PowerShell is started once per run to resolve `$PROFILE`, not for every lookup (audit L4)
+- chore: update `trash`, `rustix` and `pin-project-lite`; `cargo audit` reports no warnings and `chrono` is gone (audit L1)
+- ci: the release job passes the tag to its script through the environment instead of pasting it into the script (audit L2)
 
 ### 2026-12-25
 
