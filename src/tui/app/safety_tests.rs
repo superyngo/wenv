@@ -259,6 +259,98 @@ fn undo_after_file_move_keeps_files_and_tree_matched() {
     assert!(!app.profile.files[fi].dirty);
 }
 
+/// Move the file `p` onto the row where the group stands, with the usual keys.
+fn move_onto_group(app: &mut TuiApp, p: &Path) {
+    go_to_header(app, p);
+    app.handle_action(Action::StartMove).unwrap();
+    let group = app
+        .visible_items
+        .iter()
+        .position(|it| matches!(it, ListItem::DirHeader(_)))
+        .unwrap();
+    while let Some(at) = app.file_move_state.as_ref().map(|m| m.insertion_cursor) {
+        let step = match at.cmp(&group) {
+            std::cmp::Ordering::Less => Action::NavigateDown,
+            std::cmp::Ordering::Greater => Action::NavigateUp,
+            std::cmp::Ordering::Equal => break,
+        };
+        app.handle_action(step).unwrap();
+    }
+    app.handle_action(Action::Confirm).unwrap();
+}
+
+#[test]
+fn file_moves_past_a_group() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    h.file("g/x", "alias x=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let g = h.td.path().join("g");
+    for (paths, moved, expected) in [
+        (vec![&a, &g, &b], &a, vec![&g, &a, &b]),
+        (vec![&a, &g, &b], &b, vec![&a, &b, &g]),
+        (vec![&a, &g], &a, vec![&g, &a]),
+    ] {
+        let paths: Vec<&Path> = paths.into_iter().map(|p| p.as_path()).collect();
+        let expected: Vec<String> = expected.iter().map(|p| p.display().to_string()).collect();
+        std::fs::remove_file(h.td.path().join("cfg/config.toml")).ok();
+        let mut app = h.app(&paths);
+        move_onto_group(&mut app, moved);
+        assert_eq!(app.config.files["bash"].paths, expected);
+        assert_eq!(app.mode, AppMode::Normal);
+        assert_eq!(
+            app.visible_items[app.cursor],
+            ListItem::FileHeader(file_index(&app, moved))
+        );
+    }
+}
+
+#[test]
+fn one_file_and_an_empty_group_can_be_reordered() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let g = h.td.path().join("g");
+    std::fs::create_dir(&g).unwrap();
+    let mut app = h.app(&[&a, &g]);
+    move_onto_group(&mut app, &a);
+    assert_eq!(app.config.files["bash"].paths[1], a.display().to_string());
+}
+
+#[test]
+fn file_moved_below_a_group_that_matches_it_joins_the_group() {
+    let h = Home::new();
+    let x = h.file("g/x", "alias x=1\n");
+    h.file("g/y", "alias y=1\n");
+    let mut app = h.app(&[&x, &h.td.path().join("g")]);
+    edit(&mut app, &x, 0, "alias x=2");
+    move_onto_group(&mut app, &x);
+    assert_eq!(app.profile.tree.len(), 1);
+    let file = &app.profile.files[file_index(&app, &x)];
+    assert!(file.dirty);
+    assert_eq!(file.entries[0].value, "alias x=2");
+}
+
+#[test]
+fn removing_a_group_asks_in_a_popup() {
+    let h = Home::new();
+    let a = h.file("g/a", "alias a=1\n");
+    let g = h.td.path().join("g");
+    let mut app = h.app(&[&g]);
+    app.cursor = 0;
+    app.handle_action(Action::Delete).unwrap();
+    assert_eq!(app.mode, AppMode::ConfirmRemoveGroup);
+    let backend = ratatui::backend::TestBackend::new(200, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| crate::tui::ui::draw(f, &mut app))
+        .unwrap();
+    let title = app.messages.get("popup_title_confirm");
+    assert!(terminal.backend().to_string().contains(title.trim()));
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(app.config.files["bash"].paths, [g.display().to_string()]);
+    assert_eq!(app.profile.files[0].path, a);
+}
+
 #[test]
 fn change_by_another_program_is_not_overwritten_by_save() {
     let h = Home::new();

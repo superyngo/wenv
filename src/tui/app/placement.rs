@@ -197,12 +197,27 @@ impl TuiApp {
     /// Execute file move: reorder file in config and profile
     pub(super) fn execute_file_move(&mut self) {
         if let Some(fms) = self.file_move_state.take() {
-            let target_fi = match self.visible_items.get(fms.insertion_cursor) {
-                Some(ListItem::FileHeader(fi)) => *fi,
-                _ => fms.original_fi,
+            // The config order is the only source of truth: a file stands for the pattern
+            // it came from (dirs/globs expand to several files), a group for its own.
+            let shell_key = self.shell_key.clone();
+            let pattern_of = |fi: usize| {
+                crate::tui::operations::find_matching_config_pattern(
+                    &self.config,
+                    &shell_key,
+                    &self.profile.files[fi].path,
+                )
+                .map(|(pattern, _)| pattern)
+            };
+            let target = match self.visible_items.get(fms.insertion_cursor) {
+                Some(ListItem::FileHeader(fi)) if *fi != fms.original_fi => Some(pattern_of(*fi)),
+                Some(ListItem::DirHeader(ti)) => match self.profile.tree.get(*ti) {
+                    Some(TreeNode::Dir(g)) => Some(Some(g.source_pattern.clone())),
+                    _ => None,
+                },
+                _ => None,
             };
 
-            if target_fi == fms.original_fi {
+            let Some(tgt_pat) = target else {
                 // No change — just restore expanded states
                 self.restore_expanded(&fms.saved_expanded);
                 let return_mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
@@ -219,25 +234,12 @@ impl TuiApp {
                 }
                 self.message = Some(self.messages.get("msg_no_change").into());
                 return;
-            }
+            };
 
-            // Map both files to their config patterns; the config order is the only
-            // source of truth (dirs/globs expand to several files).
-            let shell_key = self.shell_key.clone();
             let src_path = self.profile.files[fms.original_fi].path.clone();
-            let tgt_path = self.profile.files[target_fi].path.clone();
-            let src_pat = crate::tui::operations::find_matching_config_pattern(
-                &self.config,
-                &shell_key,
-                &src_path,
-            );
-            let tgt_pat = crate::tui::operations::find_matching_config_pattern(
-                &self.config,
-                &shell_key,
-                &tgt_path,
-            );
+            let src_pat = pattern_of(fms.original_fi);
             let abort_msg = match (&src_pat, &tgt_pat) {
-                (Some((sp, _)), Some((tp, _))) if sp == tp => {
+                (Some(sp), Some(tp)) if sp == tp => {
                     Some(self.messages.get("msg_files_in_group_order"))
                 }
                 (Some(_), Some(_)) => None,
@@ -249,7 +251,7 @@ impl TuiApp {
                 self.message = Some(msg.into());
                 return;
             }
-            let (sp, tp) = (src_pat.unwrap().0, tgt_pat.unwrap().0);
+            let (sp, tp) = (src_pat.unwrap(), tgt_pat.unwrap());
             let mut old_paths = Vec::new();
             if let Some(files_config) = self.config.files.get_mut(&shell_key) {
                 let paths = &mut files_config.paths;
@@ -528,7 +530,7 @@ impl TuiApp {
                 self.message = Some(self.messages.get("msg_files_in_group_alphabetical").into());
                 return;
             }
-            if self.profile.files.len() < 2 {
+            if self.profile.tree.len() < 2 {
                 self.message = Some(self.messages.get("msg_only_one_file_move").into());
                 return;
             }

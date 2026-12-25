@@ -239,6 +239,7 @@ pub fn draw(f: &mut Frame, app: &mut TuiApp) {
         AppMode::ConfirmDelete
         | AppMode::ConfirmQuit
         | AppMode::ConfirmRemoveFile
+        | AppMode::ConfirmRemoveGroup
         | AppMode::ConfirmCreateFile
         | AppMode::ConfirmDeleteFile
         | AppMode::ConfirmOverwrite => {
@@ -559,7 +560,9 @@ fn draw_list(f: &mut Frame, area: Rect, app: &TuiApp) {
                     let files_badge =
                         app.messages.fmt("list_files_count", &[&group.file_indices.len()]);
                     let text = format!("📁 {} {} {}", icon, group.display_label, files_badge);
-                    let style = if is_cursor {
+                    let style = if is_move_target {
+                        Style::default().fg(Color::Black).bg(Color::Green)
+                    } else if is_cursor {
                         Style::default().fg(Color::Black).bg(Color::Cyan)
                     } else {
                         Style::default().fg(Color::Cyan)

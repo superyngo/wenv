@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: `$A/$AB` in a config path expands each variable on its own, and a folder such as `/home/wenx` is no longer shown as `~x` (audit L9)
 - fix: UTF-16 files in a folder or glob group are listed (audit L7)
 - fix: saving keeps the owner and group of the file on Linux and macOS, for example under `sudo` (audit L3)
+- fix: a file can be moved past a group (`m`), also when it is the only file, and the group is marked as the target (audit L8)
+- fix: removing a group from the config asks in the same popup as the other prompts (audit L8)
 
 ### 2026-12-25
 

@@ -16,6 +16,7 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B20 | Low-severity audit items (audit L1–L9) | audit L1–L9 | 2026-12-25 | Low | M | Each fixed or declined with a reason |
 | B24 | A one-line alias with an escaped or joined quote and a space is listed as Code | `alias a="say \"hi\" x"`, `alias b='it'\''s x'`; `ALIAS_JOINED_RE` in `src/parser/bash/patterns.rs` reads them but is used only for values over several lines | 2026-12-25 | Low | S | Both samples yield an Alias |
 | B25 | A `{ … }` block at the top level is split, and aliases inside it are listed | `check && {`, `alias d=1`, `}`: braces are followed only for functions and joined lines (`src/parser/bash/mod.rs`) | 2026-12-25 | Low | S | One Code entry |
+| B26 | Moving a file, or cancelling a move, closes open groups; after a failed config save the message still starts with "File moved" | `action_start_move` (`src/tui/app/placement.rs`) saves one open/closed state per row of the tree, `restore_expanded` reads them per group, so they do not match once a file stands above the group; seen in the built program. The message is by reading (`execute_file_move` goes on after the failed save) | 2026-12-26 | Low | S | An open group stays open after a move and after Esc; a failed save does not claim the move |
 
 ## Pending verification
 
