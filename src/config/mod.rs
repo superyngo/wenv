@@ -1,6 +1,5 @@
 //! Configuration management module
 
-pub mod cache;
 pub mod path_resolver;
 pub mod paths_edit;
 pub mod templates;

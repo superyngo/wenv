@@ -48,23 +48,6 @@ fn save_writes_to_source_path() {
 }
 
 #[test]
-fn cache_lives_next_to_config() {
-    let dir = tempdir().unwrap();
-    let target = dir.path().join("config.toml");
-    let cfg = Config::resolve_or_create("zsh", Some(target)).unwrap();
-
-    use wenv::config::cache::Cache;
-    let mut cache = Cache::load_or_default(&cfg);
-    cache.pwsh_profile = Some("/tmp/profile.ps1".into());
-    cache.save().unwrap();
-
-    let expected = dir.path().join("cache.toml");
-    assert!(expected.exists());
-    let s = fs::read_to_string(&expected).unwrap();
-    assert!(s.contains("profile.ps1"));
-}
-
-#[test]
 fn snippets_resource_is_bundled_and_loadable() {
     // Debug builds resolve the in-repo Resources/snippets.toml.
     let snippets = wenv::model::Snippets::resolve().expect("bundled snippets.toml must be found");

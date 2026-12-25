@@ -44,7 +44,7 @@ pub fn expand_env_vars(path: &str) -> String {
             .ok()
             .or_else(|| {
                 (&cap[1] == "PROFILE")
-                    .then(query_powershell_profile)
+                    .then(|| POWERSHELL_PROFILE.clone())
                     .flatten()
             })
             .unwrap_or_else(|| cap[0].to_string())
@@ -57,6 +57,10 @@ pub fn expand_env_vars(path: &str) -> String {
         })
         .into_owned()
 }
+
+/// The `$PROFILE` path, asked once per run because starting PowerShell is slow.
+static POWERSHELL_PROFILE: std::sync::LazyLock<Option<String>> =
+    std::sync::LazyLock::new(query_powershell_profile);
 
 /// Query PowerShell for the $PROFILE path when not available as env var.
 /// Tries `pwsh` first (cross-platform), then `powershell` (Windows-only).

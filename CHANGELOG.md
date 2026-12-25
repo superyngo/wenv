@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a file can be moved past a group (`m`), also when it is the only file, and the group is marked as the target (audit L8)
 - fix: removing a group from the config asks in the same popup as the other prompts (audit L8)
 - test: the startup prompts for missing files are covered by tests; their code moved from `src/main.rs` to `src/cli/startup.rs` (audit M7, B19)
+- refactor: remove unused code: the `cache.toml` module, the `formatter` module and two helpers; an existing `cache.toml` is left alone (audit L4)
+- perf: PowerShell is started once per run to resolve `$PROFILE`, not for every lookup (audit L4)
 
 ### 2026-12-25
 

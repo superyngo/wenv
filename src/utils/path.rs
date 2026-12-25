@@ -33,26 +33,6 @@ pub fn is_likely_text(path: &std::path::Path) -> bool {
     start.starts_with(&[0xFF, 0xFE]) || start.starts_with(&[0xFE, 0xFF]) || !start.contains(&0)
 }
 
-/// Probe whether `dir` is writable by attempting to create and delete a
-/// unique temporary file. Used by Cache::cache_path_for fallback logic.
-pub fn is_dir_writable(dir: &std::path::Path) -> bool {
-    if !dir.exists() {
-        return false;
-    }
-    let probe = dir.join(format!(".wenv-probe-{}", std::process::id()));
-    match std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&probe)
-    {
-        Ok(_) => {
-            let _ = std::fs::remove_file(&probe);
-            true
-        }
-        Err(_) => false,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,11 +78,5 @@ mod tests {
     fn is_likely_text_handles_missing_file() {
         let p = std::path::PathBuf::from("/definitely/not/here/x");
         assert!(is_likely_text(&p));
-    }
-
-    #[test]
-    fn is_dir_writable_true_for_tempdir() {
-        let dir = tempdir().unwrap();
-        assert!(is_dir_writable(dir.path()));
     }
 }

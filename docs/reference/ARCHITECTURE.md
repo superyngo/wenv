@@ -17,8 +17,7 @@ Stack: Rust 2021; clap (CLI), ratatui/crossterm (TUI), anyhow (errors). Entry po
 `src/lib.rs` (re-exports the public API); integration tests in `tests/`.
 
 - `parser/` — `Parser` trait; `BashParser`, `PwshParser`; shared `PendingBlock` in `pending.rs`.
-- `formatter/` — `Formatter` trait; shell-specific file reconstruction.
-- `config/` — path resolution (`path_resolver.rs`), PowerShell `cache.rs`, `templates.rs`.
+- `config/` — path resolution (`path_resolver.rs`), `templates.rs`.
 - `model/` — `Entry`, `ShellType`, `ShellProfile`, `Config`, `Snippets`.
 - `tui/` — `app/` (`mod.rs` state + `handle_action` dispatcher; `confirm`, `navigation`, `placement`, `text_input`, `external`, `profile_io`), `ui.rs`/`list.rs` (rendering), `keys.rs` (bindings, help),
   `operations.rs` (delete/placement/undo), `selection.rs`, `state.rs` (modes, `MoveState`,
@@ -56,6 +55,5 @@ removed comes back.
 `<exe_dir>/Resources/`, then platform install locations; a broken file stops the start with an error
 naming it. Format: `[[snippets.<shell>]]` with `name`, `description`, `template?`.
 
-**`cache.toml`** — next to the resolved `config.toml`; stores detected `pwsh_profile` /
-`powershell_profile` paths (`Cache::load_or_default`, `Cache::save`). Entries whose path no
-longer exists are dropped on load.
+**`$PROFILE`** in a config path is asked from `pwsh` (then `powershell`) once per run, unless it is
+set in the environment.

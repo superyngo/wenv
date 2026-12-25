@@ -53,30 +53,3 @@ Set-Alias ll Get-ChildItem
     assert_eq!(aliases.len(), 1);
     assert_eq!(aliases[0].name, "ll");
 }
-
-#[test]
-fn test_powershell_heredoc_formatter_integration() {
-    use wenv::formatter::{Formatter, PowerShellFormatter};
-    use wenv::model::Entry;
-
-    let formatter = PowerShellFormatter::new();
-
-    // Single-line env var - value now contains complete syntax
-    let entry1 = Entry::new(
-        EntryType::EnvVar,
-        "EDITOR".into(),
-        "$env:EDITOR = \"code\"".into(),
-    );
-    // Formatter should return value as-is (Raw Value Architecture)
-    assert_eq!(formatter.format_entry(&entry1), "$env:EDITOR = \"code\"");
-
-    // Multi-line env var - value contains complete syntax including heredoc markers
-    let entry2 = Entry::new(
-        EntryType::EnvVar,
-        "PATH".into(),
-        "$env:PATH = @\"\nC:\\bin\nD:\\tools\n\"@".into(),
-    );
-    // Formatter returns value as-is
-    let formatted = formatter.format_entry(&entry2);
-    assert_eq!(formatted, "$env:PATH = @\"\nC:\\bin\nD:\\tools\n\"@");
-}

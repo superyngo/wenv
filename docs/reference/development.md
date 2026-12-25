@@ -81,7 +81,7 @@ Use multi-path imports for the same module (`use a::{X, Y, Z}`). Avoid wildcard 
 
 ### Patterns
 - **Clap**: derive API with `#[command]` and `#[arg]` attributes.
-- **Trait objects**: factory functions returning `Box<dyn Trait>` (Parser, Formatter).
+- **Trait objects**: factory functions returning `Box<dyn Trait>` (Parser).
 - **Builder on Entry**: `Entry::new(...).with_line_number(n).with_end_line(n)`.
 - **Action enum + match**: TUI key events mapped to `Action` enum, dispatched via `match`.
 - **lazy_static!**: for compile-once regex patterns.

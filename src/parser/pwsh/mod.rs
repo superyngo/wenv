@@ -593,20 +593,6 @@ impl PowerShellParser {
         }
     }
 
-    /// Extract function body from raw content.
-    #[allow(dead_code)]
-    fn extract_function_body(&self, raw: &str) -> String {
-        // Find opening brace and extract body
-        if let Some(start) = raw.find('{') {
-            if let Some(end) = raw.rfind('}') {
-                if start < end {
-                    return raw[start + 1..end].trim().to_string();
-                }
-            }
-        }
-        raw.to_string()
-    }
-
     /// Flush pending Comment/Code entry.
     fn flush_pending_comment_code(&self, pending: &mut Option<PendingBlock>) -> Option<Entry> {
         flush_pending(pending, |block| self.build_entry_from_pending(block))
