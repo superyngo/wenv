@@ -37,9 +37,13 @@ and the edits stay.
 |---|---|
 | `# c`, `eval x`, then an alias, export, source, function or `plugins=(` | Code `L1-L2`, then the entry |
 | `# c`, then an alias | one Alias entry (guard) |
-| `# c`, `eval x`, then a multi-line `if` | one Code entry (guard) |
+| Bash: `# c`, `eval x`, then a multi-line `if` | one Code entry (guard) |
+| PowerShell: `# c`, `x`, then a multi-line `if` | two Code entries, as without the comment |
 
 Every sample must rebuild byte for byte, in both parsers.
+
+Corrected while building it: the plan first expected one entry in PowerShell too. PowerShell joins only a lone
+comment to a block, so the single entry came from this bug.
 
 ### 3. Config changes keep comments and layout (B16, audit M4)
 **Cause:** `Config::save` (`src/model/config.rs`) writes the whole file again from memory.

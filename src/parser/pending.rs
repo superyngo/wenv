@@ -314,6 +314,7 @@ impl PendingBlock {
     /// Upgrade this block's type (e.g., Comment → Code when non-blank code is merged).
     pub fn upgrade_to_code(&mut self) {
         self.entry_hint = Some(EntryType::Code);
+        self.comment_count = 0; // no longer a lone comment that merges down
         if let BoundaryType::AdjacentMerging { ref mut merge_type } = self.boundary {
             *merge_type = MergeType::CodeWithBlanks;
         }

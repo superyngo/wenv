@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ci: run formatting, clippy and tests on Linux, macOS and Windows on every push and pull request (audit M6)
 - docs: close backlog rows B13, B14 and B18 and the accuracy and first run plan
 - fix: a file in a folder or glob group that another program deletes stays in wenv while it has unsaved edits; saving asks before writing it again (B21)
+- fix: a comment followed by plain code is an entry of its own and no longer joins the alias, export, source, function or array below it (B22)
 
 ### 2026-12-23
 

@@ -302,9 +302,6 @@ impl Parser for BashParser {
                 if let Some(flushed) = handle_code_fallback(&mut pending_entry, line, line_number) {
                     result.add_entry(self.build_entry_from_pending(flushed));
                 }
-                if let Some(pending) = pending_entry.as_mut() {
-                    pending.comment_count = 0; // no longer a lone comment that merges down
-                }
                 continue;
             }
 
