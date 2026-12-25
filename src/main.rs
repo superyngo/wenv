@@ -7,84 +7,11 @@ use std::io::IsTerminal;
 
 use wenv::cli::actions;
 use wenv::cli::args::{Cli, SubCmd};
+use wenv::cli::startup::check_files;
 use wenv::i18n;
 use wenv::model;
-use wenv::model::profile::ShellProfile;
 use wenv::tui::TuiApp;
 use wenv::utils::shell_detect::get_shell_type;
-
-fn startup_file_check(
-    profile: &mut ShellProfile,
-    config: &mut wenv::Config,
-    shell_key: &str,
-) -> Result<()> {
-    let mut paths_to_remove: Vec<std::path::PathBuf> = Vec::new();
-    let interactive = std::io::stdin().is_terminal();
-
-    for file in &mut profile.files {
-        if !file.exists {
-            println!("⚠ File not found: {}", file.path.display());
-            if !interactive {
-                continue;
-            }
-            let create = dialoguer::Confirm::new()
-                .with_prompt("  Create this file?")
-                .default(true)
-                .interact_opt()?
-                .unwrap_or(false);
-
-            if create {
-                if let Some(parent) = file.path.parent() {
-                    if let Err(e) = std::fs::create_dir_all(parent) {
-                        eprintln!("  ✗ Failed to create directory {}: {}", parent.display(), e);
-                        continue;
-                    }
-                }
-                match std::fs::File::create(&file.path) {
-                    Ok(_) => {
-                        file.exists = true;
-                        file.content = String::new();
-                        file.disk = Some(Vec::new());
-                        println!("  ✓ Created: {}", file.path.display());
-                    }
-                    Err(e) => {
-                        eprintln!("  ✗ Failed to create: {}", e);
-                        let remove = dialoguer::Confirm::new()
-                            .with_prompt("  Remove this path from config?")
-                            .default(false)
-                            .interact_opt()?
-                            .unwrap_or(false);
-                        if remove {
-                            paths_to_remove.push(file.path.clone());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if !paths_to_remove.is_empty() {
-        if let Some(files_config) = config.files.get_mut(shell_key) {
-            files_config.paths.retain(|p| {
-                let expanded = wenv::config::path_resolver::expand_env_vars(
-                    &wenv::config::path_resolver::expand_tilde(p),
-                );
-                !paths_to_remove
-                    .iter()
-                    .any(|r| r == &std::path::PathBuf::from(&expanded))
-            });
-        }
-        config.save()?;
-        // Load again rather than filtering `files`: the tree holds indices into it
-        *profile = model::profile::load_shell_profile(config, profile.shell_type)?;
-    }
-
-    for file in &mut profile.files {
-        file.refresh_writable();
-    }
-
-    Ok(())
-}
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -137,7 +64,20 @@ fn main() -> Result<()> {
 
     // Load shell profile and launch TUI
     let mut profile = model::profile::load_shell_profile(&config, shell_type)?;
-    startup_file_check(&mut profile, &mut config, shell_key)?;
+    let mut ask = |question: &str, default: bool| -> Result<bool> {
+        let answer = dialoguer::Confirm::new()
+            .with_prompt(question)
+            .default(default)
+            .interact_opt()?;
+        Ok(answer.unwrap_or(false))
+    };
+    let interactive = std::io::stdin().is_terminal();
+    check_files(
+        &mut profile,
+        &mut config,
+        shell_key,
+        if interactive { Some(&mut ask) } else { None },
+    )?;
     let load_errors: Vec<String> = profile
         .files
         .iter()

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: saving keeps the owner and group of the file on Linux and macOS, for example under `sudo` (audit L3)
 - fix: a file can be moved past a group (`m`), also when it is the only file, and the group is marked as the target (audit L8)
 - fix: removing a group from the config asks in the same popup as the other prompts (audit L8)
+- test: the startup prompts for missing files are covered by tests; their code moved from `src/main.rs` to `src/cli/startup.rs` (audit M7, B19)
 
 ### 2026-12-25
 
