@@ -358,3 +358,25 @@ fn undo_after_external_edit_cannot_erase_it() {
     app.handle_action(Action::Save).unwrap();
     assert_eq!(read(&a), "alias a=3\nexport EDITED=1\n");
 }
+
+#[test]
+fn removing_from_config_warns_about_unsaved_edits() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let x = h.file("g/x", "alias x=1\n");
+    let mut app = h.app(&[&a, &h.td.path().join("g")]);
+    for (target, header) in [(&a, 0), (&x, 2)] {
+        app.cursor = header;
+        app.handle_action(Action::Delete).unwrap();
+        let clean = app.message.clone().unwrap();
+        assert!(!clean.contains("Unsaved"), "{clean}");
+        app.handle_action(Action::Cancel).unwrap();
+
+        edit(&mut app, target, 0, "alias z=9");
+        app.cursor = header;
+        app.handle_action(Action::Delete).unwrap();
+        let dirty = app.message.clone().unwrap();
+        assert!(dirty.contains("Unsaved"), "{dirty}");
+        app.handle_action(Action::Cancel).unwrap();
+    }
+}

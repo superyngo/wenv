@@ -75,7 +75,8 @@ fn startup_file_check(
             });
         }
         config.save()?;
-        profile.files.retain(|f| !paths_to_remove.contains(&f.path));
+        // Load again rather than filtering `files`: the tree holds indices into it
+        *profile = model::profile::load_shell_profile(config, profile.shell_type)?;
     }
 
     for file in &mut profile.files {
