@@ -12,11 +12,8 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B3 | Add missing `LICENSE` file | `README.md` links `LICENSE`; `Cargo.toml` `license = "MIT"`; no file in repo | 2026-11-20 | Medium | S | `LICENSE` (MIT) exists at repo root; README link resolves |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
-| B13 | One-line `if`/`for` must not swallow later lines (audit H7) | audit H7 | 2026-12-25 | High | S | Entries after `if …; fi` (Bash) and `if (…) { … }` (PowerShell) parse separately |
-| B14 | Embed default snippets; correct README install methods (audit H8) | audit H8 | 2026-12-25 | High | S | `target/release/wenv` starts with no `Resources/` anywhere |
 | B16 | Keep comments in `config.toml` (audit M4) | audit M4 | 2026-12-25 | Medium | M | Comments survive adding a File |
-| B17 | Comments, heredocs, double quotes, hyphenated function names in the Bash parser (audit M5) | audit M5 | 2026-12-25 | Medium | M | Each sample in the audit yields the right entries |
-| B18 | Run checks on push and pull request (audit M6) | audit M6 | 2026-12-25 | Medium | S | A workflow runs fmt, clippy and tests on every push |
+| B17 | Heredocs, double quotes, hyphenated function names in the Bash parser (audit M5; keywords in comments fixed with B13) | audit M5 | 2026-12-25 | Medium | M | Each sample in the audit yields the right entries |
 | B19 | Scenario tests for save, undo, reload and confirm flows (audit M7) | audit M7 | 2026-12-25 | Medium | M | Every reproduced state bug has a test through `TuiApp`. Done in `src/tui/app/safety_tests.rs` for C1, H1–H6, M2, M3; missing: the startup prompts in `src/main.rs` (M1), which need a terminal |
 | B20 | Low-severity audit items (audit L1–L9) | audit L1–L9 | 2026-12-25 | Low | M | Each fixed or declined with a reason |
 | B21 | A group file with unsaved edits, deleted by another program, drops out on reload without a warning (by reading) | `reload_profile` in `src/tui/app/profile_io.rs` | 2026-12-25 | Medium | S | The edits are kept, or wenv asks before dropping them |
@@ -63,3 +60,6 @@ None.
 | B8 | Ask before overwriting changes made on disk (audit 2026-12-25 H1) | `c987278` |
 | B9 | Undo follows disk state and group layout (audit 2026-12-25 H2, H4) | `c987278` |
 | B15 | Save-all (M3), startup crash (M1), unsaved-edit warnings (M2) (audit 2026-12-25) | `c987278`, `6c36b88` |
+| B13 | One-line control blocks end on their own line (audit 2026-12-25 H7) | `c645c2a` |
+| B14 | Default snippets built in; README install command works (audit 2026-12-25 H8) | `cc2171a` |
+| B18 | CI on every push and pull request, passing on Linux, macOS and Windows (audit 2026-12-25 M6) | `7447f2e` |

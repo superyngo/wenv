@@ -1,5 +1,5 @@
 # Accuracy and first run: one-line blocks, embedded snippets, CI
-Status: In progress (approved 2026-12-25)
+Status: Shipped (2026-12-25)
 
 Closes backlog B13, B14 and B18. Findings: [audit](../audit/2026-12-25-code-audit.md) H7, H8, M6.
 

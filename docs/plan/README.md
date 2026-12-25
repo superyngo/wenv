@@ -7,7 +7,6 @@ The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while w
 ## In progress
 
 - [BACKLOG.md](BACKLOG.md) — `In progress`
-- [2026-12-25-accuracy-and-first-run.md](2026-12-25-accuracy-and-first-run.md) — `In progress`
 
 ## Landed
 
@@ -20,3 +19,4 @@ The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while w
 | [2026-03-30-snippet-template-menu.md](2026-03-30-snippet-template-menu.md) | Snippet template menu | Shipped (2026-03-30) |
 | [2026-05-22-multi-layer-tree-and-config-fallback.md](2026-05-22-multi-layer-tree-and-config-fallback.md) | Multi-layer tree and config fallback | Shipped (2026-05-25) |
 | [2026-12-25-data-safety.md](2026-12-25-data-safety.md) | Data safety: load, save, undo and reload | Shipped (2026-12-25) |
+| [2026-12-25-accuracy-and-first-run.md](2026-12-25-accuracy-and-first-run.md) | One-line blocks, built-in snippets, CI | Shipped (2026-12-25) |
