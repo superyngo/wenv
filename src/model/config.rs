@@ -20,6 +20,9 @@ pub struct Snippet {
 pub struct Config {
     #[serde(skip)]
     pub source_path: PathBuf,
+    /// Where backups go; see [`Config::backup_dir`].
+    #[serde(skip)]
+    pub backup_dir: Option<PathBuf>,
 
     #[serde(default)]
     pub ui: UiConfig,
@@ -76,6 +79,15 @@ impl Config {
         Self::config_dir().join("config.toml")
     }
 
+    /// Folder holding the previous version of every file wenv writes. Always
+    /// `~/.config/wenv/backups` for a config from `resolve_or_create`; a config built
+    /// by hand keeps its backups next to `source_path`.
+    pub fn backup_dir(&self) -> PathBuf {
+        self.backup_dir
+            .clone()
+            .unwrap_or_else(|| self.source_path.with_file_name("backups"))
+    }
+
     /// Load the config from a single location, creating a default if missing.
     ///
     /// The location is `config_override` when `-c/--config` was given, otherwise
@@ -91,6 +103,7 @@ impl Config {
             let content = std::fs::read_to_string(&path)?;
             let mut cfg: Config = toml::from_str(&content)?;
             cfg.source_path = path;
+            cfg.backup_dir = Some(Self::config_dir().join("backups"));
             return Ok(cfg);
         }
 
@@ -103,8 +116,9 @@ impl Config {
                 .insert(shell_key.to_string(), crate::model::FilesConfig { paths });
         }
         cfg.source_path = path.clone();
+        cfg.backup_dir = Some(Self::config_dir().join("backups"));
         let serialized = toml::to_string_pretty(&cfg)?;
-        crate::utils::fs::atomic_write(&path, serialized.as_bytes(), false)?;
+        crate::utils::fs::atomic_write(&path, serialized.as_bytes(), None)?;
         eprintln!("✓ Created default config at: {}", path.display());
         Ok(cfg)
     }
@@ -114,7 +128,11 @@ impl Config {
             std::fs::create_dir_all(parent)?;
         }
         let serialized = toml::to_string_pretty(self)?;
-        crate::utils::fs::atomic_write(&self.source_path, serialized.as_bytes(), true)?;
+        crate::utils::fs::atomic_write(
+            &self.source_path,
+            serialized.as_bytes(),
+            Some(&self.backup_dir()),
+        )?;
         Ok(())
     }
 }

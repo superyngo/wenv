@@ -37,6 +37,8 @@ fn save_writes_to_source_path() {
     let target = dir.path().join("config.toml");
     let mut cfg = Config::resolve_or_create("zsh", Some(target.clone())).unwrap();
 
+    // Keep the test out of the real ~/.config/wenv/backups
+    cfg.backup_dir = Some(dir.path().join("backups"));
     cfg.ui.language = "zh-TW".into();
     cfg.save().unwrap();
 

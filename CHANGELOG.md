@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: re-pin to repo-guides 5.4.0 (instructions v8): the `conduct.approve-change` pin exempts the in-repo records `conduct.record-now` requires; no new MUST, no hunk skipped
 - docs: record the 2026-12-25 code audit (1 critical, 8 high, 7 medium, 9 low) and add backlog rows B7–B20
 - fix: never write files that are read-only, unreadable or not valid text; an unreadable file or a failed action no longer ends the session (audit C1, H3, H6)
+- fix: keep backups in `~/.config/wenv/backups/` instead of beside the file, where a shell could load them; existing `.bak` files are left in place (audit H5)
 
 ### 2026-12-23
 

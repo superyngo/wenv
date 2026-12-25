@@ -8,7 +8,7 @@
 //! - Check for duplicate definitions
 //! - Add, remove, and edit entries
 //! - Format configuration files
-//! - Atomic saves that keep encoding, line endings and a `.bak` copy
+//! - Atomic saves that keep encoding, line endings and a backup in `~/.config/wenv/backups/`
 
 pub mod cli;
 pub mod config;

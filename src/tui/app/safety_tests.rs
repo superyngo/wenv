@@ -185,3 +185,20 @@ fn failed_action_keeps_the_session_and_unsaved_edits() {
     assert!(app.profile.files[0].dirty);
     assert_eq!(app.config.files["bash"].paths.len(), 1);
 }
+
+#[test]
+fn save_leaves_no_backup_beside_the_file() {
+    let h = Home::new();
+    let x = h.file("rc.d/x.sh", "alias gone=1\nalias keep=1\n");
+    let mut app = h.app(&[&h.td.path().join("rc.d")]);
+    go_to_entry(&mut app, &x, 0);
+    app.handle_action(Action::Delete).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&x), "alias keep=1\n");
+    let names: Vec<_> = std::fs::read_dir(x.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, vec!["x.sh"]);
+}

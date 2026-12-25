@@ -55,7 +55,7 @@ impl Cache {
         crate::utils::fs::atomic_write(
             &self.source_path,
             toml::to_string_pretty(self)?.as_bytes(),
-            true,
+            Some(&crate::Config::config_dir().join("backups")),
         )?;
         Ok(())
     }

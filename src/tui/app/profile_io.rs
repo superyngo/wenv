@@ -180,7 +180,8 @@ impl TuiApp {
     }
 
     pub(super) fn action_save(&mut self) {
-        match crate::tui::operations::save_dirty_files(&mut self.profile) {
+        match crate::tui::operations::save_dirty_files(&mut self.profile, &self.config.backup_dir())
+        {
             Ok(saved) if !saved.is_empty() => {
                 self.message = Some(self.messages.fmt("msg_saved_files", &[&saved.join(", ")]));
             }

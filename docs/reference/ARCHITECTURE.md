@@ -23,7 +23,7 @@ Stack: Rust 2021; clap (CLI), ratatui/crossterm (TUI), anyhow (errors). Entry po
 - `tui/` — `app/` (`mod.rs` state + `handle_action` dispatcher; `confirm`, `navigation`, `placement`, `text_input`, `external`, `profile_io`), `ui.rs`/`list.rs` (rendering), `keys.rs` (bindings, help),
   `operations.rs` (delete/placement/undo), `selection.rs`, `state.rs` (modes, `MoveState`,
   `InlineEditState`), `editor.rs` (`$EDITOR`, arguments honored), `search.rs` (fuzzy filter), `line_edit.rs` (kill/yank/word motion shared by all text inputs).
-- `utils/` — path expansion, shell detection, string helpers; `text.rs` (`TextFormat`: encoding/BOM/CRLF/final-newline detect + replay), `fs.rs` (`atomic_write`: temp+rename, symlink-aware, `.bak`).
+- `utils/` — path expansion, shell detection, string helpers; `text.rs` (`TextFormat`: encoding/BOM/CRLF/final-newline detect + replay), `fs.rs` (`atomic_write`: temp+rename, symlink-aware, backup under `~/.config/wenv/backups/`).
 - `i18n/` — English and `zh-TW` embedded (missing keys fall back to English per key); external `~/.config/wenv/i18n/{lang}.toml`, chosen by `[ui] language`.
 
 ## Editing

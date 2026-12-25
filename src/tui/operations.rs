@@ -115,7 +115,11 @@ pub fn delete_entries(
 /// Save all dirty files. Reconstructs content from entry values.
 /// Entry.value is in separator format (N lines = N-1 \n).
 /// File content needs terminator format (each entry value terminated by \n).
-pub fn save_dirty_files(profile: &mut ShellProfile) -> anyhow::Result<Vec<String>> {
+/// Previous versions go to `backup_dir`.
+pub fn save_dirty_files(
+    profile: &mut ShellProfile,
+    backup_dir: &std::path::Path,
+) -> anyhow::Result<Vec<String>> {
     let mut saved = Vec::new();
     for file in &mut profile.files {
         if !file.dirty {
@@ -135,7 +139,11 @@ pub fn save_dirty_files(profile: &mut ShellProfile) -> anyhow::Result<Vec<String
             content.push('\n');
         }
 
-        crate::utils::fs::atomic_write(&file.path, &file.format.encode(&content), true)?;
+        crate::utils::fs::atomic_write(
+            &file.path,
+            &file.format.encode(&content),
+            Some(backup_dir),
+        )?;
         file.content = content;
         file.dirty = false;
         saved.push(file.path.display().to_string());
