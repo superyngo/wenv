@@ -12,6 +12,20 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B3 | Add missing `LICENSE` file | `README.md` links `LICENSE`; `Cargo.toml` `license = "MIT"`; no file in repo | 2026-11-20 | Medium | S | `LICENSE` (MIT) exists at repo root; README link resolves |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
+| B7 | Never write a file that could not be decoded (audit C1) | [audit](../audit/2026-12-25-code-audit.md) C1 | 2026-12-25 | Critical | S | Adding an entry to a Latin-1 file is refused; bytes unchanged |
+| B8 | Detect changes made on disk before saving (audit H1) | audit H1 | 2026-12-25 | High | M | An outside change stops the save and offers a choice |
+| B9 | Undo history tracks disk state and group layout (audit H2, H4) | audit H2, H4 | 2026-12-25 | High | M | Undo after save marks the file dirty; undo after an external edit or file move loses and misplaces nothing |
+| B10 | Close read-only gaps in reload, drop, delete, cut and save (audit H3) | audit H3 | 2026-12-25 | High | M | No action changes a 0444 file |
+| B11 | Backups must not be loaded by the shell or listed as config files (audit H5) | audit H5 | 2026-12-25 | High | S | Deleted alias stays gone with a `rc.d/*` loop |
+| B12 | Unreadable file must not end the session or block startup (audit H6) | audit H6 | 2026-12-25 | High | S | Mode-000 file is shown as unreadable; unsaved edits kept |
+| B13 | One-line `if`/`for` must not swallow later lines (audit H7) | audit H7 | 2026-12-25 | High | S | Entries after `if …; fi` (Bash) and `if (…) { … }` (PowerShell) parse separately |
+| B14 | Embed default snippets; correct README install methods (audit H8) | audit H8 | 2026-12-25 | High | S | `target/release/wenv` starts with no `Resources/` anywhere |
+| B15 | Startup panic, unsaved-edit warnings, save-all (audit M1, M2, M3) | audit M1–M3 | 2026-12-25 | Medium | S | Each repro in the audit passes as a test |
+| B16 | Keep comments in `config.toml` (audit M4) | audit M4 | 2026-12-25 | Medium | M | Comments survive adding a File |
+| B17 | Comments, heredocs, double quotes, hyphenated function names in the Bash parser (audit M5) | audit M5 | 2026-12-25 | Medium | M | Each sample in the audit yields the right entries |
+| B18 | Run checks on push and pull request (audit M6) | audit M6 | 2026-12-25 | Medium | S | A workflow runs fmt, clippy and tests on every push |
+| B19 | Scenario tests for save, undo, reload and confirm flows (audit M7) | audit M7 | 2026-12-25 | Medium | M | Every reproduced state bug has a test through `TuiApp` |
+| B20 | Low-severity audit items (audit L1–L9) | audit L1–L9 | 2026-12-25 | Low | M | Each fixed or declined with a reason |
 
 ## Pending verification
 

@@ -4,7 +4,9 @@ Point-in-time sweeps and verification runs, frozen once findings are addressed. 
 
 ## In progress
 
-None.
+| File | Summary | Status |
+|---|---|---|
+| [2026-12-25-code-audit.md](2026-12-25-code-audit.md) | Whole-tree follow-up: save/undo/reload safety, one-line `if` misparse, install, CI | In progress |
 
 ## Landed
 
