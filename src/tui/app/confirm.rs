@@ -145,6 +145,8 @@ impl TuiApp {
                     match trash::delete(&path) {
                         Ok(()) => {
                             self.selection.clear();
+                            // The prompt warned about unsaved edits; do not keep the file for them
+                            self.profile.files[fi].dirty = false;
                             self.reload_profile()?;
                             self.prepend_message(
                                 self.messages.fmt("msg_moved_to_trash", &[&path.display()]),

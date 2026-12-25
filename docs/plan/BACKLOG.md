@@ -16,8 +16,9 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B17 | Heredocs, double quotes, hyphenated function names in the Bash parser (audit M5; keywords in comments fixed with B13) | audit M5 | 2026-12-25 | Medium | M | Each sample in the audit yields the right entries |
 | B19 | Scenario tests for save, undo, reload and confirm flows (audit M7) | audit M7 | 2026-12-25 | Medium | M | Every reproduced state bug has a test through `TuiApp`. Done in `src/tui/app/safety_tests.rs` for C1, H1–H6, M2, M3; missing: the startup prompts in `src/main.rs` (M1), which need a terminal |
 | B20 | Low-severity audit items (audit L1–L9) | audit L1–L9 | 2026-12-25 | Low | M | Each fixed or declined with a reason |
-| B21 | A group file with unsaved edits, deleted by another program, drops out on reload without a warning (by reading) | `reload_profile` in `src/tui/app/profile_io.rs` | 2026-12-25 | Medium | S | The edits are kept, or wenv asks before dropping them |
+| B21 | A group file with unsaved edits, deleted by another program, drops out on reload without a warning (reproduced: glob group, then another file removed from the config) | `reload_profile` in `src/tui/app/profile_io.rs` | 2026-12-25 | Medium | S | The edits are kept, or wenv asks before dropping them |
 | B22 | A comment followed by a plain code line is merged into the alias, export or function below (`# c`, `eval x`, `alias a=1` becomes one Alias entry); one-line control blocks are not affected | `upgrade_to_code` in `src/parser/pending.rs` keeps `comment_count` at 1; [PENDING_STATE_MACHINE.md](../reference/PENDING_STATE_MACHINE.md) §4.3 expects two entries | 2026-12-25 | Medium | S | The sample parses as Code and Alias |
+| B23 | A path added to `config.toml` by another program while wenv is open is lost at wenv's next config change (by reading) | `Config::save` in `src/model/config.rs` writes the list loaded at start | 2026-12-25 | Low | M | The added path survives, or wenv says so |
 
 ## Pending verification
 

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: default snippets are built into the program, so wenv starts without a `Resources/` folder; a `snippets.toml` found in the search locations still replaces them, and a broken one is named in the error (audit H8)
 - ci: run formatting, clippy and tests on Linux, macOS and Windows on every push and pull request (audit M6)
 - docs: close backlog rows B13, B14 and B18 and the accuracy and first run plan
+- fix: a file in a folder or glob group that another program deletes stays in wenv while it has unsaved edits; saving asks before writing it again (B21)
 
 ### 2026-12-23
 

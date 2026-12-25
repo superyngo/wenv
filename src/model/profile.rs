@@ -300,6 +300,62 @@ impl ShellProfile {
         items
     }
 
+    /// Put a file that is no longer on disk back into the group for `pattern`.
+    pub fn restore_group_file(&mut self, mut file: ProfileFile, pattern: String, label: String) {
+        file.exists = file.path.exists();
+        file.refresh_writable();
+
+        let group = self
+            .tree
+            .iter()
+            .position(|n| matches!(n, TreeNode::Dir(g) if g.source_pattern == pattern));
+        // A folder that is gone was loaded as one missing file; this file takes its place
+        let folder = PathBuf::from(path_resolver::expand_env_vars(
+            &path_resolver::expand_tilde(&pattern),
+        ));
+        let stand_in = self
+            .tree
+            .iter()
+            .position(|n| matches!(n, TreeNode::File(fi) if self.files[*fi].path == folder));
+
+        let new_group = |fi| {
+            TreeNode::Dir(DirGroup {
+                source_pattern: pattern,
+                display_label: label,
+                file_indices: vec![fi],
+                expanded: true,
+            })
+        };
+        let fi = match (group, stand_in) {
+            (None, Some(ti)) => {
+                let TreeNode::File(fi) = self.tree[ti] else {
+                    unreachable!("matched as a file above");
+                };
+                self.files[fi] = file;
+                self.tree[ti] = new_group(fi);
+                fi
+            }
+            (group, _) => {
+                let fi = self.files.len();
+                self.files.push(file);
+                match group.map(|ti| &mut self.tree[ti]) {
+                    Some(TreeNode::Dir(g)) => {
+                        let files = &self.files;
+                        let at = g
+                            .file_indices
+                            .partition_point(|&i| files[i].path < files[fi].path);
+                        g.file_indices.insert(at, fi);
+                    }
+                    _ => self.tree.push(new_group(fi)),
+                }
+                fi
+            }
+        };
+        for e in &mut self.files[fi].entries {
+            e.file_index = fi;
+        }
+    }
+
     pub fn total_entries(&self) -> usize {
         self.files.iter().map(|f| f.entries.len()).sum()
     }

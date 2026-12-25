@@ -98,6 +98,19 @@ impl TuiApp {
             })
             .collect();
 
+        // Group of each file, as (pattern, label)
+        let mut old_groups: HashMap<std::path::PathBuf, (String, String)> = HashMap::new();
+        for n in &self.profile.tree {
+            if let TreeNode::Dir(g) = n {
+                for &fi in &g.file_indices {
+                    old_groups.insert(
+                        self.profile.files[fi].path.clone(),
+                        (g.source_pattern.clone(), g.display_label.clone()),
+                    );
+                }
+            }
+        }
+
         let old_path_set: HashSet<std::path::PathBuf> =
             self.profile.files.iter().map(|f| f.path.clone()).collect();
         let mut dirty_snapshot: HashMap<std::path::PathBuf, ProfileFile> = HashMap::new();
@@ -136,6 +149,19 @@ impl TuiApp {
                 nf.disk = old_pf.disk;
                 nf.format = old_pf.format;
                 nf.dirty = true;
+            }
+        }
+
+        // A group lists only files on disk, so one deleted by another program was not
+        // found again. Keep it while its edits are unsaved and its group is configured.
+        let configured = self.config.files.get(&self.shell_key);
+        let mut missing: Vec<ProfileFile> = dirty_snapshot.into_values().collect();
+        missing.sort_by(|a, b| a.path.cmp(&b.path));
+        for pf in missing {
+            if let Some((pattern, label)) = old_groups.remove(&pf.path) {
+                if configured.is_some_and(|fc| fc.paths.contains(&pattern)) {
+                    new_profile.restore_group_file(pf, pattern, label);
+                }
             }
         }
 

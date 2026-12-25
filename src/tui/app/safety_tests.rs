@@ -1,7 +1,7 @@
 //! Scenario tests for data safety: what reaches the disk, driven through key actions.
 
 use super::*;
-use crate::model::profile::load_shell_profile;
+use crate::model::profile::{load_shell_profile, TreeNode};
 use crate::model::{Config, FilesConfig, ShellType};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -379,4 +379,90 @@ fn removing_from_config_warns_about_unsaved_edits() {
         assert!(dirty.contains("Unsaved"), "{dirty}");
         app.handle_action(Action::Cancel).unwrap();
     }
+}
+
+/// Remove `p` from the config through the keys, which reloads the profile.
+fn remove_from_config(app: &mut TuiApp, p: &Path) {
+    go_to_header(app, p);
+    app.handle_action(Action::Delete).unwrap();
+    assert_eq!(app.mode, AppMode::ConfirmRemoveFile);
+    app.handle_action(Action::Confirm).unwrap();
+}
+
+#[test]
+fn reload_keeps_unsaved_edits_of_a_group_file_deleted_outside() {
+    for pattern in ["g", "g/*.sh"] {
+        let h = Home::new();
+        let z = h.file("z", "alias z=1\n");
+        let z2 = h.file("z2", "alias z=2\n");
+        let x = h.file("g/x.sh", "alias x=1\n");
+        let clean = h.file("g/a.sh", "alias a=1\n");
+        h.file("g/y.sh", "alias y=1\n");
+        let mut app = h.app(&[&z, &h.td.path().join(pattern), &z2]);
+        edit(&mut app, &x, 0, "alias x=2");
+        std::fs::rename(&x, h.td.path().join("moved")).unwrap();
+        std::fs::rename(&clean, h.td.path().join("moved2")).unwrap();
+
+        // A second reload must keep it too
+        remove_from_config(&mut app, &z);
+        remove_from_config(&mut app, &z2);
+
+        let names: Vec<_> = app
+            .visible_items
+            .iter()
+            .filter_map(|it| match it {
+                ListItem::FileHeader(fi) => app.profile.files[*fi].path.file_name(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names, ["x.sh", "y.sh"], "{pattern}");
+        let f = &app.profile.files[file_index(&app, &x)];
+        assert!(f.dirty && !f.exists);
+        assert_eq!(f.entries[0].value, "alias x=2");
+        assert_eq!(f.entries[0].file_index, file_index(&app, &x));
+
+        app.handle_action(Action::Save).unwrap();
+        assert_eq!(app.mode, AppMode::ConfirmOverwrite);
+        app.handle_action(Action::Confirm).unwrap();
+        assert_eq!(read(&x), "alias x=2\n");
+    }
+}
+
+#[test]
+fn reload_keeps_unsaved_edits_when_the_whole_folder_is_gone() {
+    let h = Home::new();
+    let z = h.file("z", "alias z=1\n");
+    let x = h.file("g/x", "alias x=1\n");
+    let y = h.file("g/y", "alias y=1\n");
+    let g = h.td.path().join("g");
+    let mut app = h.app(&[&z, &g]);
+    edit(&mut app, &x, 0, "alias x=2");
+    edit(&mut app, &y, 0, "alias y=2");
+    std::fs::rename(&g, h.td.path().join("moved")).unwrap();
+    remove_from_config(&mut app, &z);
+
+    let paths: Vec<_> = app.profile.files.iter().map(|f| f.path.clone()).collect();
+    assert_eq!(paths, [x.clone(), y.clone()]);
+    assert!(matches!(&app.profile.tree[..], [TreeNode::Dir(d)] if d.file_indices == [0, 1]));
+    app.handle_action(Action::Save).unwrap();
+    assert!(app.profile.files.iter().all(|f| f.dirty));
+
+    std::fs::create_dir(&g).unwrap();
+    app.handle_action(Action::Save).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(read(&x), "alias x=2\n");
+    assert_eq!(read(&y), "alias y=2\n");
+}
+
+#[test]
+fn removing_a_group_drops_its_edits_even_when_the_file_is_gone() {
+    let h = Home::new();
+    let x = h.file("g/x", "alias x=1\n");
+    let mut app = h.app(&[&h.td.path().join("g")]);
+    edit(&mut app, &x, 0, "alias x=2");
+    std::fs::rename(&x, h.td.path().join("moved")).unwrap();
+    app.cursor = 0;
+    app.handle_action(Action::Delete).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    assert!(app.profile.files.is_empty());
 }
