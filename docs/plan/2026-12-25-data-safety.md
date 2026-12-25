@@ -1,5 +1,5 @@
 # Data safety: load, save, undo and reload
-Status: In progress (approved by the owner 2026-12-25)
+Status: Shipped (2026-12-25)
 
 Closes backlog B7–B12 and B15; adds part of B19. Findings: [audit](../audit/2026-12-25-code-audit.md)
 C1, H1–H6, M1–M3.

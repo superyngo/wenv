@@ -3,7 +3,10 @@ Status: In progress
 
 Standard-depth audit of the whole tree at `e51dd73` (v0.22.0 + docs), a follow-up to
 [2026-09-29-code-audit.md](2026-09-29-code-audit.md). Open items are tracked as rows in
-[../plan/BACKLOG.md](../plan/BACKLOG.md); this record is the evidence. Nothing was fixed.
+[../plan/BACKLOG.md](../plan/BACKLOG.md); this record is the evidence.
+
+**Fixed 2026-12-25:** C1, H1–H6, M1–M3 (`4035333`, `be1647a`, `c987278`, `6c36b88`), each repro repeated on
+the built program. Open: H7, H8, M4–M7, L1–L9. The text below describes the code before those fixes.
 
 ## Executive summary
 
