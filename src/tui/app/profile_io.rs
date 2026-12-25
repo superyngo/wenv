@@ -22,7 +22,12 @@ impl TuiApp {
             .entry(shell_key)
             .or_insert_with(|| crate::model::FilesConfig { paths: vec![] });
         files_config.paths.push(raw_path.clone());
-        self.config.save()?;
+        if let Err(e) = self.config.save() {
+            if let Some(fc) = self.config.files.get_mut(&self.shell_key) {
+                fc.paths.pop();
+            }
+            return Err(e);
+        }
 
         // Dedup new files against everything already loaded.
         let mut seen: std::collections::HashSet<std::path::PathBuf> =
@@ -39,11 +44,10 @@ impl TuiApp {
                 &mut self.profile.files,
                 &mut self.profile.tree,
                 &mut seen,
-            )?);
+            ));
         }
 
-        // Expand the freshly added node(s) and compute writability the same way
-        // the initial load does (missing files are treated as read-only).
+        // Expand the freshly added node(s)
         if let Some(last) = self.profile.tree.last_mut() {
             match last {
                 crate::model::profile::TreeNode::File(_) => {}
@@ -51,13 +55,7 @@ impl TuiApp {
             }
         }
         for &fi in &new_indices {
-            let file = &mut self.profile.files[fi];
-            file.expanded = true;
-            file.writable = if file.exists {
-                crate::utils::path::check_writable(&file.path)
-            } else {
-                false
-            };
+            self.profile.files[fi].expanded = true;
         }
 
         self.rebuild_list();
@@ -66,10 +64,24 @@ impl TuiApp {
             1 => self.messages.get("msg_file_added_to_config").into(),
             n => self.messages.fmt("msg_pattern_added_files", &[&n]),
         });
+        let errors: Vec<String> = new_indices
+            .iter()
+            .filter_map(|&fi| self.profile.files[fi].load_error.clone())
+            .collect();
+        if !errors.is_empty() {
+            self.message = Some(
+                self.messages
+                    .fmt("msg_skipped_read_only", &[&errors.join("; ")]),
+            );
+        }
         Ok(())
     }
 
     pub(super) fn reload_profile(&mut self) -> Result<()> {
+        // Load first: a failure must leave the current files and their unsaved edits alone
+        let mut new_profile =
+            crate::model::profile::load_shell_profile(&self.config, self.profile.shell_type)?;
+
         let old_file_expanded: HashMap<std::path::PathBuf, bool> = self
             .profile
             .files
@@ -95,9 +107,6 @@ impl TuiApp {
                 dirty_snapshot.insert(f.path.clone(), f);
             }
         }
-
-        let mut new_profile =
-            crate::model::profile::load_shell_profile(&self.config, self.profile.shell_type)?;
 
         for f in &mut new_profile.files {
             if let Some(&e) = old_file_expanded.get(&f.path) {
@@ -261,11 +270,11 @@ impl TuiApp {
             }
         } else {
             // Original entry deletion logic
-            if !self.is_current_file_writable() {
+            let targets = self.get_operation_targets();
+            if !self.are_targets_writable(&targets) {
                 self.message = Some(self.messages.get("msg_file_read_only").into());
                 return Ok(());
             }
-            let targets = self.get_operation_targets();
             if !targets.is_empty() {
                 self.pending_undo = Some(crate::tui::operations::take_snapshot(&self.profile));
                 self.previous_mode = Some(self.mode.clone());

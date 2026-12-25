@@ -5,6 +5,8 @@ mod external;
 mod navigation;
 mod placement;
 mod profile_io;
+#[cfg(all(test, unix))]
+mod safety_tests;
 mod text_input;
 
 use anyhow::Result;
@@ -178,7 +180,7 @@ impl TuiApp {
                     continue;
                 }
                 let action = keys::map_key(&self.mode, key);
-                let request = self.handle_action(action)?;
+                let request = self.dispatch(action);
                 match request {
                     EditorRequest::EditFile(fi) => {
                         self.run_edit_file(terminal, fi)?;
@@ -258,6 +260,21 @@ impl TuiApp {
         }
         if mode == AppMode::FilterInput {
             self.update_filter();
+        }
+    }
+
+    /// Run an action from the event loop. A failed action becomes a status message, so it
+    /// never ends the session and takes unsaved edits with it.
+    fn dispatch(&mut self, action: Action) -> EditorRequest {
+        match self.handle_action(action) {
+            Ok(request) => request,
+            Err(e) => {
+                self.mode = AppMode::Normal;
+                self.previous_mode = None;
+                self.rebuild_list();
+                self.message = Some(self.messages.fmt("msg_action_failed", &[&e]));
+                EditorRequest::None
+            }
         }
     }
 

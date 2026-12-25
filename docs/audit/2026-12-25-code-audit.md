@@ -78,7 +78,8 @@ M several functions or one module, L cross-module.
   `for f in ~/rc.d/*; do . $f; done` loop loads the backup as well.
 - Repro: delete `alias gone` from `rc.d/x.sh` and save; a new bash still defines `gone`. The backup also
   shows up in wenv as a second file.
-- Fix: keep backups in wenv's own directory, or give them a name such loops skip. Effort S.
+- Fix: keep backups in wenv's own config directory (owner's decision, 2026-12-25), not beside the
+  original file. Effort S.
 
 ### 🟠 H6 — One unreadable file ends the program, loses edits and blocks restart (reproduced)
 - `append_resolved_pattern` returns the read error with `?` (`src/model/profile.rs:389`, `:414`); from the TUI it

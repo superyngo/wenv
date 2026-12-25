@@ -93,6 +93,16 @@ impl TuiApp {
         fi < self.profile.files.len() && self.profile.files[fi].writable
     }
 
+    /// Check that every file touched by these visible-list indices is writable
+    pub(super) fn are_targets_writable(&self, targets: &[usize]) -> bool {
+        targets
+            .iter()
+            .all(|&idx| match self.visible_items.get(idx) {
+                Some(ListItem::Entry(fi, _)) => self.profile.files[*fi].writable,
+                _ => true,
+            })
+    }
+
     /// Get visible-list indices for operation targets.
     /// Returns selected indices if any, otherwise cursor if on an entry.
     pub(super) fn get_operation_targets(&self) -> Vec<usize> {

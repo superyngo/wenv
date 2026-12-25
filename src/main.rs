@@ -78,11 +78,7 @@ fn startup_file_check(
     }
 
     for file in &mut profile.files {
-        file.writable = if file.exists {
-            wenv::utils::path::check_writable(&file.path)
-        } else {
-            false
-        };
+        file.refresh_writable();
     }
 
     Ok(())
@@ -147,7 +143,7 @@ fn main() -> Result<()> {
         .collect();
     let mut app = TuiApp::new(profile, messages, config, shell_key.to_string(), snippets)?;
     if !load_errors.is_empty() {
-        app.message = Some(format!("Skipped (read-only): {}", load_errors.join("; ")));
+        app.message = Some(messages.fmt("msg_skipped_read_only", &[&load_errors.join("; ")]));
     }
     app.run()
 }

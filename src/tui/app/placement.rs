@@ -1,6 +1,6 @@
 //! Placement operations (copy/cut/drop) and file move reordering.
 
-use crate::model::profile::ListItem;
+use crate::model::profile::{ListItem, ShellProfile, TreeNode};
 use crate::tui::app::TuiApp;
 use crate::tui::state::{AppMode, FileMovingState, MoveState};
 
@@ -9,34 +9,19 @@ impl TuiApp {
     /// (`ms.cut`), also remove the sources, so the net effect is a move; for a copy,
     /// the sources are left in place. Single drop → return to the resting mode.
     pub(super) fn execute_drop(&mut self) {
+        if self.move_state.as_ref().is_some_and(|ms| {
+            Self::is_position_blocked(&self.visible_items, &self.profile, ms.insertion_cursor)
+        }) {
+            self.message = Some(self.messages.get("msg_file_read_only").into());
+            return;
+        }
         if let Some(ms) = self.move_state.take() {
             // Snapshot for undo (placement itself made no changes until now).
             let snapshot = crate::tui::operations::take_snapshot(&self.profile);
             crate::tui::operations::push_undo(&mut self.undo_stack, &mut self.redo_stack, snapshot);
             // Determine target file and position from insertion_cursor
-            let (target_fi, target_pos) = match self.visible_items.get(ms.insertion_cursor) {
-                Some(ListItem::Entry(fi, ei)) => (*fi, ei + 1), // Insert after this entry
-                Some(ListItem::FileHeader(fi)) => (*fi, 0),     // Insert at start of file
-                Some(ListItem::DirHeader(ti)) => {
-                    if let Some(crate::model::profile::TreeNode::Dir(g)) =
-                        self.profile.tree.get(*ti)
-                    {
-                        if let Some(&first_fi) = g.file_indices.first() {
-                            (first_fi, 0)
-                        } else {
-                            let fi = self.profile.files.len().saturating_sub(1);
-                            (fi, self.profile.files[fi].entries.len())
-                        }
-                    } else {
-                        let fi = self.profile.files.len().saturating_sub(1);
-                        (fi, self.profile.files[fi].entries.len())
-                    }
-                }
-                None => {
-                    let fi = self.profile.files.len().saturating_sub(1);
-                    (fi, self.profile.files[fi].entries.len())
-                }
-            };
+            let (target_fi, target_pos) =
+                Self::drop_target(&self.profile, &self.visible_items[ms.insertion_cursor]);
 
             // Clone the source entries (for copy they stay; for cut they're removed below).
             let mut entries_to_move: Vec<crate::model::Entry> = Vec::new();
@@ -143,12 +128,12 @@ impl TuiApp {
     /// (rendered blue), snap the target to a writable position, and enter Moving
     /// mode. Nothing is mutated until the drop (`execute_drop`).
     pub(super) fn begin_placement(&mut self, cut: bool) {
-        // Cut removes from the source file, so it must be writable. Copy doesn't.
-        if cut && !self.is_current_file_writable() {
+        // Cut removes from the source files, so they must be writable. Copy doesn't.
+        let targets = self.get_operation_targets();
+        if cut && !self.are_targets_writable(&targets) {
             self.message = Some(self.messages.get("msg_file_read_only").into());
             return;
         }
-        let targets = self.get_operation_targets();
         let source_items: Vec<(usize, usize)> = targets
             .iter()
             .filter_map(|&idx| match self.visible_items.get(idx) {
@@ -163,10 +148,10 @@ impl TuiApp {
         let has_selection = !self.selection.is_empty();
         // Start the target at the cursor, snapped to a writable (non-blocked) row.
         let mut target = self.cursor;
-        if Self::is_position_blocked(&self.visible_items, &self.profile.files, target) {
+        if Self::is_position_blocked(&self.visible_items, &self.profile, target) {
             let max_idx = self.visible_items.len().saturating_sub(1);
             while target < max_idx
-                && Self::is_position_blocked(&self.visible_items, &self.profile.files, target)
+                && Self::is_position_blocked(&self.visible_items, &self.profile, target)
             {
                 target += 1;
             }
@@ -407,15 +392,32 @@ impl TuiApp {
     /// Check if a visible-list position belongs to a blocked file
     pub(super) fn is_position_blocked(
         items: &[ListItem],
-        files: &[crate::model::profile::ProfileFile],
+        profile: &ShellProfile,
         pos: usize,
     ) -> bool {
-        let fi = match items.get(pos) {
-            Some(ListItem::FileHeader(fi)) | Some(ListItem::Entry(fi, _)) => *fi,
-            Some(ListItem::DirHeader(_)) => return false,
-            None => return true,
+        let Some(item) = items.get(pos) else {
+            return true;
         };
-        fi < files.len() && (!files[fi].exists || !files[fi].writable)
+        let (fi, _) = Self::drop_target(profile, item);
+        profile
+            .files
+            .get(fi)
+            .is_none_or(|f| !f.exists || !f.writable)
+    }
+
+    /// File and entry position that dropping on `item` inserts at
+    fn drop_target(profile: &ShellProfile, item: &ListItem) -> (usize, usize) {
+        match item {
+            ListItem::Entry(fi, ei) => (*fi, ei + 1), // Insert after this entry
+            ListItem::FileHeader(fi) => (*fi, 0),     // Insert at start of file
+            ListItem::DirHeader(ti) => match profile.tree.get(*ti) {
+                Some(TreeNode::Dir(g)) if !g.file_indices.is_empty() => (g.file_indices[0], 0),
+                _ => {
+                    let fi = profile.files.len().saturating_sub(1);
+                    (fi, profile.files.get(fi).map_or(0, |f| f.entries.len()))
+                }
+            },
+        }
     }
 
     /// Keep `self.cursor` on the placement target so the list scrolls to follow the
@@ -436,7 +438,7 @@ impl TuiApp {
             }
             let mut pos = old - 1;
             loop {
-                if !Self::is_position_blocked(&self.visible_items, &self.profile.files, pos) {
+                if !Self::is_position_blocked(&self.visible_items, &self.profile, pos) {
                     ms.insertion_cursor = pos;
                     return;
                 }
@@ -459,7 +461,7 @@ impl TuiApp {
             }
             let mut pos = old + 1;
             loop {
-                if !Self::is_position_blocked(&self.visible_items, &self.profile.files, pos) {
+                if !Self::is_position_blocked(&self.visible_items, &self.profile, pos) {
                     ms.insertion_cursor = pos;
                     return;
                 }
@@ -476,13 +478,13 @@ impl TuiApp {
     pub(super) fn snap_move_cursor_to_non_blocked(&mut self) {
         if let Some(ms) = &mut self.move_state {
             let pos = ms.insertion_cursor;
-            if !Self::is_position_blocked(&self.visible_items, &self.profile.files, pos) {
+            if !Self::is_position_blocked(&self.visible_items, &self.profile, pos) {
                 return;
             }
             let max_idx = self.visible_items.len().saturating_sub(1);
             let mut fwd = pos + 1;
             while fwd <= max_idx {
-                if !Self::is_position_blocked(&self.visible_items, &self.profile.files, fwd) {
+                if !Self::is_position_blocked(&self.visible_items, &self.profile, fwd) {
                     ms.insertion_cursor = fwd;
                     return;
                 }
@@ -490,7 +492,7 @@ impl TuiApp {
             }
             let mut bwd = pos.saturating_sub(1);
             loop {
-                if !Self::is_position_blocked(&self.visible_items, &self.profile.files, bwd) {
+                if !Self::is_position_blocked(&self.visible_items, &self.profile, bwd) {
                     ms.insertion_cursor = bwd;
                     return;
                 }

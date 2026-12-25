@@ -1,0 +1,187 @@
+//! Scenario tests for data safety: what reaches the disk, driven through key actions.
+
+use super::*;
+use crate::model::profile::load_shell_profile;
+use crate::model::{Config, FilesConfig, ShellType};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+struct Home {
+    td: tempfile::TempDir,
+}
+
+impl Home {
+    fn new() -> Self {
+        Self {
+            td: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn file(&self, name: &str, content: impl AsRef<[u8]>) -> PathBuf {
+        let p = self.td.path().join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, content).unwrap();
+        p
+    }
+
+    fn app(&self, paths: &[&Path]) -> TuiApp {
+        let mut config = Config {
+            source_path: self.td.path().join("cfg/config.toml"),
+            ..Config::default()
+        };
+        let paths = paths.iter().map(|p| p.display().to_string()).collect();
+        config.files.insert("bash".into(), FilesConfig { paths });
+        config.save().unwrap();
+        let mut profile = load_shell_profile(&config, ShellType::Bash).unwrap();
+        profile.toggle_all(true);
+        TuiApp::new(
+            profile,
+            crate::i18n::messages(),
+            config,
+            "bash".into(),
+            vec![],
+        )
+        .unwrap()
+    }
+}
+
+fn chmod(p: &Path, mode: u32) {
+    std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap()
+}
+
+fn file_index(app: &TuiApp, p: &Path) -> usize {
+    app.profile.files.iter().position(|f| f.path == p).unwrap()
+}
+
+fn go_to_header(app: &mut TuiApp, p: &Path) {
+    let fi = file_index(app, p);
+    app.cursor = app
+        .visible_items
+        .iter()
+        .position(|it| *it == ListItem::FileHeader(fi))
+        .unwrap();
+}
+
+fn go_to_entry(app: &mut TuiApp, p: &Path, ei: usize) {
+    let fi = file_index(app, p);
+    app.cursor = app
+        .visible_items
+        .iter()
+        .position(|it| *it == ListItem::Entry(fi, ei))
+        .unwrap();
+}
+
+/// Edit an entry of `p` in place, the way the inline editor commits it.
+fn edit(app: &mut TuiApp, p: &Path, ei: usize, new: &str) {
+    let fi = file_index(app, p);
+    let old = app.profile.files[fi].entries[ei].value.clone();
+    app.apply_edited_value(fi, ei, &old, new);
+}
+
+fn add_file(app: &mut TuiApp, p: &Path) {
+    app.handle_action(Action::AddFile).unwrap();
+    app.text_input.as_mut().unwrap().value = p.display().to_string();
+    app.handle_action(Action::Confirm).unwrap();
+}
+
+#[test]
+fn undecodable_file_added_to_config_is_never_written() {
+    let h = Home::new();
+    let bytes = b"# caf\xe9\nalias keep='1'\n";
+    let f = h.file("latin", bytes);
+    let mut app = h.app(&[]);
+    add_file(&mut app, &f);
+    assert!(!app.profile.files[0].writable);
+    app.profile.files[0].dirty = true;
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(std::fs::read(&f).unwrap(), bytes);
+}
+
+#[test]
+fn reload_keeps_read_only_files_read_only() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let ro = h.file("ro", "alias r=1\n");
+    chmod(&ro, 0o444);
+    let mut app = h.app(&[&a, &ro]);
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::Delete).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(app.profile.files.len(), 1);
+    assert!(!app.profile.files[0].writable);
+    app.profile.files[0].dirty = true;
+    app.profile.files[0].entries.clear();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&ro), "alias r=1\n");
+}
+
+#[test]
+fn unreadable_file_is_listed_and_keeps_unsaved_edits() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let s = h.file("s", "secret\n");
+    chmod(&s, 0);
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    add_file(&mut app, &s);
+    let fi = file_index(&app, &s);
+    assert!(app.profile.files[fi].load_error.is_some());
+    assert!(!app.profile.files[fi].writable);
+    assert!(app.profile.files[file_index(&app, &a)].dirty);
+    // The next start works with the same config
+    assert!(load_shell_profile(&app.config, ShellType::Bash).is_ok());
+}
+
+#[test]
+fn drop_on_group_header_respects_read_only_target() {
+    let h = Home::new();
+    let x = h.file("g/x", "alias x=1\n");
+    let a = h.file("a", "alias a=1\n");
+    chmod(&x, 0o444);
+    let mut app = h.app(&[&h.td.path().join("g"), &a]);
+    go_to_entry(&mut app, &a, 0);
+    app.handle_action(Action::Copy).unwrap();
+    app.move_state.as_mut().unwrap().insertion_cursor = 0;
+    assert!(matches!(app.visible_items[0], ListItem::DirHeader(_)));
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(app.profile.files[file_index(&app, &x)].entries.len(), 1);
+}
+
+#[test]
+fn delete_and_cut_check_every_selected_file() {
+    let h = Home::new();
+    let ro = h.file("ro", "alias r=1\n");
+    let b = h.file("b", "alias b=1\n");
+    chmod(&ro, 0o444);
+    for action in [Action::Delete, Action::Cut] {
+        let mut app = h.app(&[&ro, &b]);
+        go_to_entry(&mut app, &ro, 0);
+        app.handle_action(Action::ToggleSelect).unwrap();
+        go_to_entry(&mut app, &b, 0);
+        app.handle_action(Action::ToggleSelect).unwrap();
+        app.handle_action(action).unwrap();
+        assert_eq!(app.mode, AppMode::Normal);
+    }
+}
+
+#[test]
+fn failed_action_keeps_the_session_and_unsaved_edits() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    // A regular file where the config folder should be makes saving the config fail
+    app.config.source_path = a.join("config.toml");
+    app.handle_action(Action::AddFile).unwrap();
+    app.text_input.as_mut().unwrap().value = b.display().to_string();
+    app.dispatch(Action::Confirm);
+    assert!(app.message.is_some());
+    assert_eq!(app.mode, AppMode::Normal);
+    assert!(app.profile.files[0].dirty);
+    assert_eq!(app.config.files["bash"].paths.len(), 1);
+}

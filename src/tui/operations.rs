@@ -122,6 +122,10 @@ pub fn save_dirty_files(profile: &mut ShellProfile) -> anyhow::Result<Vec<String
             continue;
         }
 
+        if file.load_error.is_some() || !crate::utils::path::check_writable(&file.path) {
+            anyhow::bail!("{} is read-only", file.path.display());
+        }
+
         file.recalculate_line_numbers();
 
         // Reconstruct file content from entries

@@ -1,7 +1,5 @@
 //! Multi-file profile model with three-layer (group → file → entry) tree.
 
-use anyhow::Context;
-
 use std::path::PathBuf;
 
 use crate::model::{Entry, ShellType};
@@ -28,7 +26,7 @@ pub struct ProfileFile {
     pub display_label: String,
     /// On-disk encoding and line endings, replayed on save.
     pub format: TextFormat,
-    /// Set when the file could not be decoded; the file is shown read-only and never written.
+    /// Set when the file could not be read or decoded; the file is shown read-only and never written.
     pub load_error: Option<String>,
 }
 
@@ -89,16 +87,13 @@ impl ProfileFile {
         }
     }
 
-    /// Read and parse this file from disk. Undecodable files are kept read-only with
-    /// `load_error` set instead of aborting the whole load.
-    pub fn load_from_disk(
-        &mut self,
-        parser: &dyn crate::parser::Parser,
-        fi: usize,
-    ) -> anyhow::Result<()> {
-        let bytes = std::fs::read(&self.path)
-            .with_context(|| format!("Failed to read {}", self.path.display()))?;
-        match TextFormat::decode(&bytes) {
+    /// Read and parse this file from disk. Unreadable and undecodable files are kept
+    /// read-only with `load_error` set instead of aborting the whole load.
+    pub fn load_from_disk(&mut self, parser: &dyn crate::parser::Parser, fi: usize) {
+        let decoded = std::fs::read(&self.path)
+            .map_err(anyhow::Error::from)
+            .and_then(|bytes| TextFormat::decode(&bytes));
+        match decoded {
             Ok((content, format)) => {
                 // An empty file has no entries (the parser yields one blank row for "")
                 self.entries = if content.is_empty() {
@@ -114,11 +109,20 @@ impl ProfileFile {
                 self.load_error = None;
             }
             Err(e) => {
-                self.writable = false;
+                self.entries.clear();
+                self.content.clear();
                 self.load_error = Some(format!("{}: {}", self.path.display(), e));
             }
         }
-        Ok(())
+        self.refresh_writable();
+    }
+
+    /// Recompute `writable`, the single rule for whether this file may be edited:
+    /// it exists, was loaded without error, and its permissions allow writing.
+    pub fn refresh_writable(&mut self) {
+        self.writable = self.exists
+            && self.load_error.is_none()
+            && crate::utils::path::check_writable(&self.path);
     }
 
     pub fn entry_count(&self) -> usize {
@@ -348,7 +352,7 @@ pub fn load_shell_profile(config: &Config, shell_type: ShellType) -> anyhow::Res
     let mut seen_paths: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
 
     for rp in resolved {
-        append_resolved_pattern(rp, parser.as_ref(), &mut files, &mut tree, &mut seen_paths)?;
+        append_resolved_pattern(rp, parser.as_ref(), &mut files, &mut tree, &mut seen_paths);
     }
 
     Ok(ShellProfile {
@@ -370,7 +374,7 @@ pub(crate) fn append_resolved_pattern(
     files: &mut Vec<ProfileFile>,
     tree: &mut Vec<TreeNode>,
     seen: &mut std::collections::HashSet<PathBuf>,
-) -> anyhow::Result<Vec<usize>> {
+) -> Vec<usize> {
     let mut new_indices: Vec<usize> = Vec::new();
     match rp {
         ResolvedPattern::File {
@@ -380,13 +384,15 @@ pub(crate) fn append_resolved_pattern(
             ..
         } => {
             if seen.contains(&path) {
-                return Ok(new_indices); // dedup
+                return new_indices; // dedup
             }
             seen.insert(path.clone());
             let fi = files.len();
             let mut pf = ProfileFile::new(path.clone(), exists, display);
             if exists {
-                pf.load_from_disk(parser, fi)?;
+                pf.load_from_disk(parser, fi);
+            } else {
+                pf.refresh_writable();
             }
             pf.expanded = false;
             files.push(pf);
@@ -411,7 +417,9 @@ pub(crate) fn append_resolved_pattern(
                     derive_file_display_in_group(&path, &original),
                 );
                 if exists {
-                    pf.load_from_disk(parser, fi)?;
+                    pf.load_from_disk(parser, fi);
+                } else {
+                    pf.refresh_writable();
                 }
                 pf.expanded = false;
                 files.push(pf);
@@ -426,5 +434,5 @@ pub(crate) fn append_resolved_pattern(
             }));
         }
     }
-    Ok(new_indices)
+    new_indices
 }

@@ -59,12 +59,12 @@ impl TuiApp {
             Ok(true) => {
                 // Re-parse the file
                 let parser = crate::parser::get_parser(self.profile.shell_type);
-                if let Err(e) = self.profile.files[fi].load_from_disk(parser.as_ref(), fi) {
-                    self.message = Some(self.messages.fmt("msg_reload_failed", &[&e]));
-                    return Ok(());
-                }
+                self.profile.files[fi].load_from_disk(parser.as_ref(), fi);
                 self.rebuild_list();
-                self.message = Some(self.messages.fmt("msg_reloaded", &[&path.display()]));
+                self.message = Some(match &self.profile.files[fi].load_error {
+                    Some(e) => self.messages.fmt("msg_reload_failed", &[e]),
+                    None => self.messages.fmt("msg_reloaded", &[&path.display()]),
+                });
             }
             Ok(false) => {
                 self.message = Some(self.messages.get("msg_no_changes_detected").into());
