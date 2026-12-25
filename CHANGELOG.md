@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: close backlog rows B7–B12 and B15 and the data safety plan
 - fix: a control block on one line (`if …; then …; fi`, PowerShell `if (…) { … }`) no longer swallows the entries below it; keywords in comments, quotes and arguments no longer open or close a block (audit H7)
 - fix: default snippets are built into the program, so wenv starts without a `Resources/` folder; a `snippets.toml` found in the search locations still replaces them, and a broken one is named in the error (audit H8)
+- ci: run formatting, clippy and tests on Linux, macOS and Windows on every push and pull request (audit M6)
 
 ### 2026-12-23
 
