@@ -47,7 +47,9 @@ Stack: Rust 2021; clap (CLI), ratatui/crossterm (TUI), anyhow (errors). Entry po
 from a template when missing, overridable with `-c, --config <PATH>`. Loaded by
 `Config::resolve_or_create`. Sections: `[ui]` and `[files.<shell>] paths = [...]` (Patterns).
 `Config::save` changes only the `paths` lists in the file on disk (`config::paths_edit`), so comments,
-layout and unknown keys stay; a file that cannot be parsed is not overwritten.
+layout and unknown keys stay; a file that cannot be parsed is not overwritten. Only lists wenv changed since the last
+load or save (`Config::saved_paths`) are written; paths another program added to such a list stay, but one it
+removed comes back.
 
 **`Resources/snippets.toml`** — snippets for the `a` menu, built into the program with
 `include_str!`. `Snippets::resolve()` prefers a file from the in-repo copy (debug builds),

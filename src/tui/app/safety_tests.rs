@@ -578,3 +578,89 @@ fn config_keeps_its_line_endings_and_bom() {
     let line = format!("  '{}', # beside b\n", b.display());
     assert_eq!(read(&cfg), windows(&text.replace(&line, "")));
 }
+
+/// `config.toml` as another program would rewrite it.
+fn write_lists(app: &TuiApp, bash: &[&Path], zsh: &[&str]) {
+    let bash: Vec<String> = bash.iter().map(|p| p.display().to_string()).collect();
+    let text = format!("[files.bash]\npaths = {bash:?}\n\n[files.zsh]\npaths = {zsh:?}\n");
+    std::fs::write(&app.config.source_path, text).unwrap();
+}
+
+fn lists(app: &TuiApp) -> (Vec<String>, Vec<String>) {
+    let mut cfg: Config = toml::from_str(&read(&app.config.source_path)).unwrap();
+    let mut take = |shell: &str| {
+        let list = cfg.files.remove(shell).map_or(vec![], |f| f.paths);
+        list.iter()
+            .map(|p| p.rsplit('/').next().unwrap().to_string())
+            .collect()
+    };
+    (take("bash"), take("zsh"))
+}
+
+#[test]
+fn paths_added_by_another_program_survive_a_config_change() {
+    type Change = fn(&mut TuiApp, &Path, &Path);
+    let changes: [(Change, &[&str]); 3] = [
+        (
+            |app, _, new| add_file(app, new),
+            &["a", "other", "b", "new"],
+        ),
+        (|app, a, _| remove_from_config(app, a), &["other", "b"]),
+        (|app, a, _| move_file_down(app, a), &["b", "a", "other"]),
+    ];
+    for (change, expected) in changes {
+        let h = Home::new();
+        let a = h.file("a", "alias a=1\n");
+        let b = h.file("b", "alias b=1\n");
+        let other = h.file("other", "alias o=1\n");
+        let new = h.file("new", "alias n=1\n");
+        let mut app = h.app(&[&a, &b]);
+        // Another wenv, started for Zsh, had its list loaded too
+        write_lists(&app, &[&a, &b], &["z"]);
+        app.config.files.insert(
+            "zsh".into(),
+            FilesConfig {
+                paths: vec!["z".into()],
+            },
+        );
+        app.config.save().unwrap();
+
+        edit(&mut app, &b, 0, "alias b=2");
+        write_lists(&app, &[&a, &other, &b], &["z", "z2"]);
+        change(&mut app, &a, &new);
+
+        let zsh = vec!["z".to_string(), "z2".to_string()];
+        assert_eq!(lists(&app).0, expected);
+        assert_eq!(lists(&app).1, zsh, "{expected:?}");
+        let shown: Vec<_> = app
+            .profile
+            .files
+            .iter()
+            .map(|f| f.path.file_name().unwrap().to_str().unwrap())
+            .collect();
+        assert_eq!(shown, expected);
+        let fi = file_index(&app, &b);
+        assert!(app.profile.files[fi].dirty, "{expected:?}");
+        assert_eq!(app.profile.files[fi].entries[0].value, "alias b=2");
+    }
+}
+
+#[test]
+fn failed_config_save_keeps_the_list() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let mut app = h.app(&[&a, &b]);
+    let before = app.config.files["bash"].paths.clone();
+    let other = h.file("other", "");
+    write_lists(&app, &[&a, &other, &b], &[]);
+    let dir = app.config.source_path.parent().unwrap().to_path_buf();
+    chmod(&dir, 0o555);
+    move_file_down(&mut app, &a);
+    chmod(&dir, 0o755);
+    assert_eq!(app.config.files["bash"].paths, before);
+    assert_eq!(lists(&app).0, ["a", "other", "b"]);
+
+    move_file_down(&mut app, &a);
+    assert_eq!(lists(&app).0, ["b", "a", "other"]);
+}

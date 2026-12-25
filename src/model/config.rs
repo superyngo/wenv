@@ -23,6 +23,10 @@ pub struct Config {
     /// Where backups go; see [`Config::backup_dir`].
     #[serde(skip)]
     pub backup_dir: Option<PathBuf>,
+    /// The path lists as last loaded or saved, to tell wenv's changes from those of
+    /// other programs; see [`Config::save`].
+    #[serde(skip)]
+    pub saved_paths: HashMap<String, Vec<String>>,
 
     #[serde(default)]
     pub ui: UiConfig,
@@ -106,6 +110,7 @@ impl Config {
             let mut cfg: Config = toml::from_str(&content)?;
             cfg.source_path = path;
             cfg.backup_dir = Some(Self::config_dir().join("backups"));
+            cfg.saved_paths = cfg.path_lists();
             return Ok(cfg);
         }
 
@@ -121,23 +126,37 @@ impl Config {
         cfg.backup_dir = Some(Self::config_dir().join("backups"));
         let serialized = toml::to_string_pretty(&cfg)?;
         crate::utils::fs::atomic_write(&path, serialized.as_bytes(), None)?;
+        cfg.saved_paths = cfg.path_lists();
         eprintln!("✓ Created default config at: {}", path.display());
         Ok(cfg)
     }
 
-    /// Write the path lists into the config file, keeping the rest of it as it is on disk.
+    fn path_lists(&self) -> HashMap<String, Vec<String>> {
+        let lists = self.files.iter();
+        lists.map(|(k, f)| (k.clone(), f.paths.clone())).collect()
+    }
+
+    /// Write the path lists wenv changed into the config file, keeping the rest of it as it
+    /// is on disk. Paths another program added to a changed list since it was loaded stay,
+    /// and are taken into `files`.
     /// A missing file is written in full; one that cannot be parsed is left alone.
     pub fn save(&mut self) -> anyhow::Result<()> {
         if let Some(parent) = self.source_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
+        let mut changed = self.files.clone();
         let bytes = match std::fs::read(&self.source_path) {
             Ok(bytes) => {
                 let (text, format) = crate::utils::text::TextFormat::decode(&bytes)?;
-                format.encode(&crate::config::paths_edit::update_paths(
-                    &text,
-                    &self.files,
-                )?)
+                let disk: Config = toml::from_str(&text)?;
+                changed.retain(|shell, list| self.saved_paths.get(shell) != Some(&list.paths));
+                for (shell, list) in &mut changed {
+                    if let Some(on_disk) = disk.files.get(shell) {
+                        let saved = self.saved_paths.get(shell).map_or(&[][..], Vec::as_slice);
+                        keep_added_paths(&mut list.paths, saved, &on_disk.paths);
+                    }
+                }
+                format.encode(&crate::config::paths_edit::update_paths(&text, &changed)?)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 toml::to_string_pretty(self)?.into_bytes()
@@ -145,7 +164,25 @@ impl Config {
             Err(e) => return Err(e.into()),
         };
         crate::utils::fs::atomic_write(&self.source_path, &bytes, Some(&self.backup_dir()))?;
+        self.files.extend(changed);
+        self.saved_paths = self.path_lists();
         Ok(())
+    }
+}
+
+/// Put the paths that are `on_disk` but were not there when the list was last `saved`
+/// into `paths`, each after the path it follows on disk.
+fn keep_added_paths(paths: &mut Vec<String>, saved: &[String], on_disk: &[String]) {
+    for (i, path) in on_disk.iter().enumerate() {
+        if saved.contains(path) || paths.contains(path) {
+            continue;
+        }
+        let before = on_disk[..i].iter().rev();
+        let at = before
+            .filter_map(|p| paths.iter().position(|q| q == p))
+            .next()
+            .map_or(0, |at| at + 1);
+        paths.insert(at, path.clone());
     }
 }
 
@@ -261,6 +298,24 @@ mod tests {
         std::fs::write(&path, "not toml [").unwrap();
         let error = Snippets::load_from(&paths).unwrap_err().to_string();
         assert!(error.contains(&path.display().to_string()), "{error}");
+    }
+
+    #[test]
+    fn test_paths_added_on_disk_stay() {
+        let merge = |mine: &str, saved: &str, disk: &str| {
+            let list = |s: &str| s.chars().map(String::from).collect::<Vec<_>>();
+            let mut paths = list(mine);
+            keep_added_paths(&mut paths, &list(saved), &list(disk));
+            paths.concat()
+        };
+        assert_eq!(merge("abm", "ab", "axb"), "axbm"); // add
+        assert_eq!(merge("b", "ab", "axb"), "xb"); // remove the path before it
+        assert_eq!(merge("ba", "ab", "axyb"), "baxy"); // reorder
+        assert_eq!(merge("abm", "ab", "xab"), "xabm"); // first on disk
+        assert_eq!(merge("abm", "ab", "abm"), "abm"); // added by both
+        assert_eq!(merge("abm", "ab", "abmx"), "abmx");
+        assert_eq!(merge("a", "ab", "ab"), "a"); // nothing added
+        assert_eq!(merge("", "a", "ax"), "x");
     }
 
     #[test]

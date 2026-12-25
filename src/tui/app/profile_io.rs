@@ -22,6 +22,7 @@ impl TuiApp {
             .entry(shell_key)
             .or_insert_with(|| crate::model::FilesConfig { paths: vec![] });
         files_config.paths.push(raw_path.clone());
+        let expected = files_config.paths.clone();
         if let Err(e) = self.config.save() {
             if let Some(fc) = self.config.files.get_mut(&self.shell_key) {
                 fc.paths.pop();
@@ -73,6 +74,14 @@ impl TuiApp {
                 self.messages
                     .fmt("msg_skipped_read_only", &[&errors.join("; ")]),
             );
+        }
+
+        // Saving also took in paths another program added
+        if self.config.files.get(&self.shell_key).map(|f| &f.paths) != Some(&expected) {
+            let text = self.message.take().unwrap_or_default();
+            self.selection.clear();
+            self.reload_profile()?;
+            self.prepend_message(text);
         }
         Ok(())
     }

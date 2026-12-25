@@ -156,7 +156,7 @@ UI settings and the per-shell file lists live in a single fixed location:
 
 A default is created from a template the first time it's missing. The path is the same whether you run via `cargo run` or the release binary. Use `-c, --config <PATH>` to point at an alternate file (read or created there). Run `wenv config` to open the resolved file in `$EDITOR`.
 
-Adding, removing or reordering files in the TUI changes only the `paths` lists; your comments and layout stay. A comment on the same line as a path is removed with it, comment lines above it stay.
+Adding, removing or reordering files in the TUI changes only the `paths` lists; your comments and layout stay. A comment on the same line as a path is removed with it, comment lines above it stay. Paths another program added to the file while wenv is open stay too.
 
 ### Snippets — `Resources/snippets.toml`
 
