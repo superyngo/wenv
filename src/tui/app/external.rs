@@ -57,14 +57,7 @@ impl TuiApp {
 
         match modified {
             Ok(true) => {
-                // Re-parse the file
-                let parser = crate::parser::get_parser(self.profile.shell_type);
-                self.profile.files[fi].load_from_disk(parser.as_ref(), fi);
-                self.rebuild_list();
-                self.message = Some(match &self.profile.files[fi].load_error {
-                    Some(e) => self.messages.fmt("msg_reload_failed", &[e]),
-                    None => self.messages.fmt("msg_reloaded", &[&path.display()]),
-                });
+                self.reload_edited_file(fi);
             }
             Ok(false) => {
                 self.message = Some(self.messages.get("msg_no_changes_detected").into());
@@ -74,6 +67,21 @@ impl TuiApp {
             }
         }
         Ok(())
+    }
+
+    /// Re-parse a file changed in the external editor. Older undo steps would bring back
+    /// the text from before that edit, so they are dropped.
+    pub(super) fn reload_edited_file(&mut self, fi: usize) {
+        let parser = crate::parser::get_parser(self.profile.shell_type);
+        let file = &mut self.profile.files[fi];
+        file.load_from_disk(parser.as_ref(), fi);
+        let result = match &file.load_error {
+            Some(e) => self.messages.fmt("msg_reload_failed", &[e]),
+            None => self.messages.fmt("msg_reloaded", &[&file.path.display()]),
+        };
+        self.clear_undo_history("msg_undo_cleared_content");
+        self.prepend_message(result);
+        self.rebuild_list();
     }
 
     /// Edit an entry: write value to temp file, open in $EDITOR, update entry

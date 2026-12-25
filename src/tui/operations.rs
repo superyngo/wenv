@@ -1,6 +1,7 @@
 //! Entry manipulation operations
 
 use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 
 use crate::model::profile::{ListItem, ProfileFile, ShellProfile};
 use crate::model::Entry;
@@ -22,49 +23,32 @@ pub fn push_undo(
     redo_stack.clear();
 }
 
-/// Take an undo snapshot of all files (including dirty state)
+/// Take an undo snapshot of the entries of all files
 pub fn take_snapshot(profile: &ShellProfile) -> UndoSnapshot {
     UndoSnapshot {
         file_states: profile
             .files
             .iter()
-            .map(|f| {
-                (
-                    f.path.clone(),
-                    f.content.clone(),
-                    f.entries.clone(),
-                    f.dirty,
-                )
-            })
+            .map(|f| (f.path.clone(), f.entries.clone()))
             .collect(),
     }
 }
 
-/// Restore from an undo snapshot, fully replacing the file list.
-/// Preserves UI-state fields (writable, expanded, exists) from matching files.
+/// Restore the entries from an undo snapshot. Files are matched by path, so the current
+/// file order and tree stay as they are, and `dirty` is worked out against the disk
+/// content rather than taken from the time of the snapshot.
 pub fn restore_snapshot(profile: &mut ShellProfile, snapshot: UndoSnapshot) {
-    let old_files = std::mem::take(&mut profile.files);
-    profile.files = snapshot
-        .file_states
-        .into_iter()
-        .map(|(path, content, entries, dirty)| {
-            // Carry over UI-state from matching old file if it exists
-            let old = old_files.iter().find(|f| f.path == path);
-            let mut file = ProfileFile::new(
-                path.clone(),
-                old.is_none_or(|f| f.exists),
-                crate::config::path_resolver::tilde_collapse(&path.to_string_lossy()),
-            );
-            file.content = content;
-            file.entries = entries;
-            file.dirty = dirty;
-            file.format = old.map(|f| f.format).unwrap_or_default();
-            file.load_error = old.and_then(|f| f.load_error.clone());
-            file.expanded = old.is_none_or(|f| f.expanded);
-            file.writable = old.is_none_or(|f| f.writable);
-            file
-        })
-        .collect();
+    for (path, entries) in snapshot.file_states {
+        let Some(fi) = profile.files.iter().position(|f| f.path == path) else {
+            continue;
+        };
+        let file = &mut profile.files[fi];
+        file.entries = entries;
+        for e in &mut file.entries {
+            e.file_index = fi;
+        }
+        file.refresh_dirty();
+    }
 }
 
 /// Delete entries identified by visible-list indices.
@@ -112,43 +96,51 @@ pub fn delete_entries(
     deleted
 }
 
-/// Save all dirty files. Reconstructs content from entry values.
-/// Entry.value is in separator format (N lines = N-1 \n).
-/// File content needs terminator format (each entry value terminated by \n).
-/// Previous versions go to `backup_dir`.
+/// Outcome of [`save_dirty_files`], per file.
+#[derive(Debug, Default)]
+pub struct SaveReport {
+    pub saved: Vec<PathBuf>,
+    /// Path and error (`None`: read-only); the file keeps its unsaved edits.
+    pub failed: Vec<(PathBuf, Option<String>)>,
+    /// Changed on disk by another program; not written, edits kept.
+    pub changed: Vec<PathBuf>,
+}
+
+/// Save all dirty files; one failure does not stop the others. Files changed on disk by
+/// another program are only written when listed in `overwrite`. Previous versions go to
+/// `backup_dir`.
 pub fn save_dirty_files(
     profile: &mut ShellProfile,
-    backup_dir: &std::path::Path,
-) -> anyhow::Result<Vec<String>> {
-    let mut saved = Vec::new();
-    for file in &mut profile.files {
-        if !file.dirty {
+    backup_dir: &Path,
+    overwrite: &[PathBuf],
+) -> SaveReport {
+    let mut report = SaveReport::default();
+    for file in profile.files.iter_mut().filter(|f| f.dirty) {
+        let path = file.path.clone();
+        if file.load_error.is_some() || !crate::utils::path::check_writable(&path) {
+            report.failed.push((path, None));
+            continue;
+        }
+        if file.changed_on_disk() && !overwrite.contains(&path) {
+            report.changed.push(path);
             continue;
         }
 
-        if file.load_error.is_some() || !crate::utils::path::check_writable(&file.path) {
-            anyhow::bail!("{} is read-only", file.path.display());
-        }
-
         file.recalculate_line_numbers();
-
-        // Reconstruct file content from entries
-        let mut content = String::new();
-        for entry in &file.entries {
-            content.push_str(&entry.value);
-            content.push('\n');
+        let content = file.current_text();
+        let bytes = file.format.encode(&content);
+        if let Err(e) = crate::utils::fs::atomic_write(&path, &bytes, Some(backup_dir)) {
+            report.failed.push((path, Some(format!("{e:#}"))));
+            continue;
         }
-
-        crate::utils::fs::atomic_write(
-            &file.path,
-            &file.format.encode(&content),
-            Some(backup_dir),
-        )?;
         file.content = content;
+        file.disk = Some(bytes);
+        file.exists = true;
+        file.refresh_writable();
         file.dirty = false;
-        saved.push(file.path.display().to_string());
+        report.saved.push(path);
     }
-    Ok(saved)
+    report
 }
 
 /// Replace a single entry with zero or more parsed entries at the same position.

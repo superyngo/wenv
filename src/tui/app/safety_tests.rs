@@ -202,3 +202,159 @@ fn save_leaves_no_backup_beside_the_file() {
         .collect();
     assert_eq!(names, vec!["x.sh"]);
 }
+
+#[test]
+fn undo_after_save_is_unsaved_again_and_redo_is_not() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    app.handle_action(Action::Save).unwrap();
+    app.handle_action(Action::Undo).unwrap();
+    assert!(
+        app.profile.files[0].dirty,
+        "disk still holds the saved edit"
+    );
+    app.handle_action(Action::Redo).unwrap();
+    assert!(!app.profile.files[0].dirty, "same as on disk");
+    app.handle_action(Action::Undo).unwrap();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&a), "alias a=1\n");
+}
+
+#[test]
+fn undo_back_to_disk_content_is_clean_for_any_text_format() {
+    for content in ["alias a=1\r\nalias b=2\n", "alias a=1", "alias a=1\r\n"] {
+        let h = Home::new();
+        let a = h.file("a", content);
+        let mut app = h.app(&[&a]);
+        edit(&mut app, &a, 0, "alias a=2");
+        app.handle_action(Action::Undo).unwrap();
+        assert!(!app.profile.files[0].dirty, "{content:?}");
+    }
+}
+
+#[test]
+fn undo_after_file_move_keeps_files_and_tree_matched() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let x = h.file("g/x", "alias x=1\n");
+    let b = h.file("b", "alias b=1\n");
+    let mut app = h.app(&[&a, &h.td.path().join("g"), &b]);
+    edit(&mut app, &a, 0, "alias a=2");
+    // Move a to the end, past the group
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::StartMove).unwrap();
+    let last = app.visible_items.len() - 1;
+    app.file_move_state.as_mut().unwrap().insertion_cursor = last;
+    app.handle_action(Action::Confirm).unwrap();
+    app.handle_action(Action::Undo).unwrap();
+    let crate::model::profile::TreeNode::Dir(g) = &app.profile.tree[0] else {
+        panic!("group should be first");
+    };
+    assert_eq!(app.profile.files[g.file_indices[0]].path, x);
+    let fi = file_index(&app, &a);
+    assert_eq!(app.profile.files[fi].entries[0].value, "alias a=1");
+    assert_eq!(app.profile.files[fi].entries[0].file_index, fi);
+    assert!(!app.profile.files[fi].dirty);
+}
+
+#[test]
+fn change_by_another_program_is_not_overwritten_by_save() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    std::fs::write(&a, "alias a=1\nexport OTHER=1\n").unwrap();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&a), "alias a=1\nexport OTHER=1\n");
+    assert!(app.profile.files[0].dirty);
+}
+
+#[test]
+fn one_failing_file_does_not_stop_the_others() {
+    let h = Home::new();
+    let bad = h.file("bad", "alias a=1\n");
+    let good = h.file("good", "alias b=1\n");
+    let mut app = h.app(&[&bad, &good]);
+    edit(&mut app, &bad, 0, "alias a=2");
+    edit(&mut app, &good, 0, "alias b=2");
+    chmod(&bad, 0o444);
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&bad), "alias a=1\n");
+    assert_eq!(read(&good), "alias b=2\n");
+    assert!(app.profile.files[0].dirty);
+    assert!(!app.profile.files[1].dirty);
+    let msg = app.message.unwrap();
+    assert!(msg.contains("bad") && msg.contains("good"), "{msg}");
+}
+
+#[test]
+fn reload_that_finds_new_content_clears_undo() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    app.handle_action(Action::Save).unwrap();
+    std::fs::write(&a, "alias a=2\nexport OTHER=1\n").unwrap();
+    app.reload_profile().unwrap();
+    assert!(app.undo_stack.is_empty());
+    assert!(app.message.is_some());
+}
+
+#[test]
+fn overwrite_question_keeps_or_backs_up_the_disk_version() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    std::fs::write(&a, "alias other=1\n").unwrap();
+
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(app.mode, AppMode::ConfirmOverwrite);
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(app.mode, AppMode::Normal);
+    assert_eq!(read(&a), "alias other=1\n");
+    assert!(app.profile.files[0].dirty);
+
+    // A reload must not make wenv forget that the file changed
+    app.reload_profile().unwrap();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(app.mode, AppMode::ConfirmOverwrite);
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(app.mode, AppMode::Normal);
+    assert_eq!(read(&a), "alias a=2\n");
+    assert!(!app.profile.files[0].dirty);
+    let backup =
+        crate::utils::fs::backup_path(&app.config.backup_dir(), &a.canonicalize().unwrap());
+    assert_eq!(read(&backup), "alias other=1\n");
+}
+
+#[test]
+fn file_deleted_by_another_program_is_asked_about() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    std::fs::rename(&a, h.td.path().join("moved")).unwrap();
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(app.mode, AppMode::ConfirmOverwrite);
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(read(&a), "alias a=2\n");
+}
+
+#[test]
+fn undo_after_external_edit_cannot_erase_it() {
+    let h = Home::new();
+    let a = h.file("a", "alias a=1\n");
+    let mut app = h.app(&[&a]);
+    edit(&mut app, &a, 0, "alias a=2");
+    app.handle_action(Action::Save).unwrap();
+    std::fs::write(&a, "alias a=2\nexport EDITED=1\n").unwrap();
+    app.reload_edited_file(0);
+    app.handle_action(Action::Undo).unwrap();
+    assert_eq!(app.profile.files[0].entries.len(), 2);
+    edit(&mut app, &a, 0, "alias a=3");
+    app.handle_action(Action::Save).unwrap();
+    assert_eq!(read(&a), "alias a=3\nexport EDITED=1\n");
+}

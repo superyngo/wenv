@@ -70,7 +70,7 @@ Common keys: `j`/`k` navigate Entries, `Enter` expands a File or Group, `e` edit
 
 Set the `NO_COLOR` environment variable, or pass `--no-color`, to run the TUI in monochrome (focus and selection degrade to reverse-video). `--lang <code>` (e.g. `zh-TW`) overrides `[ui] language` for one run.
 
-Saving is safe by design: files are written to a temp file and renamed into place (symlinks are followed, permissions kept), the previous contents are kept as `~/.config/wenv/backups/<full path>.bak` (these can contain secrets; exclude the folder if you keep `~/.config` in git), and the file's encoding (UTF-8/UTF-16 BOM), line endings (LF/CRLF) and final newline are preserved. Files that are not valid text are shown read-only.
+Saving is safe by design: files are written to a temp file and renamed into place (symlinks are followed, permissions kept), the previous contents are kept as `~/.config/wenv/backups/<full path>.bak` (these can contain secrets; exclude the folder if you keep `~/.config` in git), and the file's encoding (UTF-8/UTF-16 BOM), line endings (LF/CRLF) and final newline are preserved. If another program changed a file while wenv was open, wenv asks before overwriting it. Files that cannot be read or are not valid text are shown read-only.
 
 ## Shell Support
 

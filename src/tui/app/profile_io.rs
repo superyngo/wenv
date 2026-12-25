@@ -101,10 +101,13 @@ impl TuiApp {
         let old_path_set: HashSet<std::path::PathBuf> =
             self.profile.files.iter().map(|f| f.path.clone()).collect();
         let mut dirty_snapshot: HashMap<std::path::PathBuf, ProfileFile> = HashMap::new();
+        let mut clean_disk: HashMap<std::path::PathBuf, Option<Vec<u8>>> = HashMap::new();
         let old_files = std::mem::take(&mut self.profile.files);
         for f in old_files {
             if f.dirty {
                 dirty_snapshot.insert(f.path.clone(), f);
+            } else {
+                clean_disk.insert(f.path, f.disk);
             }
         }
 
@@ -127,7 +130,11 @@ impl TuiApp {
                     e.file_index = new_fi;
                 }
                 nf.entries = old_pf.entries;
+                // Keep the state the edits started from, so saving still notices a file
+                // that another program changed meanwhile
                 nf.content = old_pf.content;
+                nf.disk = old_pf.disk;
+                nf.format = old_pf.format;
                 nf.dirty = true;
             }
         }
@@ -135,9 +142,13 @@ impl TuiApp {
         let new_path_set: HashSet<std::path::PathBuf> =
             new_profile.files.iter().map(|f| f.path.clone()).collect();
         if old_path_set != new_path_set {
-            self.undo_stack.clear();
-            self.redo_stack.clear();
-            self.message = Some(self.messages.get("msg_undo_cleared_file_set").into());
+            self.clear_undo_history("msg_undo_cleared_file_set");
+        } else if new_profile
+            .files
+            .iter()
+            .any(|f| clean_disk.get(&f.path).is_some_and(|old| *old != f.disk))
+        {
+            self.clear_undo_history("msg_undo_cleared_content");
         }
 
         self.profile = new_profile;
@@ -179,18 +190,74 @@ impl TuiApp {
         }
     }
 
-    pub(super) fn action_save(&mut self) {
-        match crate::tui::operations::save_dirty_files(&mut self.profile, &self.config.backup_dir())
-        {
-            Ok(saved) if !saved.is_empty() => {
-                self.message = Some(self.messages.fmt("msg_saved_files", &[&saved.join(", ")]));
-            }
-            Ok(_) => {
-                self.message = Some(self.messages.get("msg_no_unsaved_changes").into());
-            }
-            Err(e) => {
-                self.message = Some(self.messages.fmt("msg_save_error", &[&e]));
-            }
+    /// Save all dirty files. Those changed by another program are written only when listed
+    /// in `overwrite`; otherwise the user is asked about them.
+    pub(super) fn action_save(&mut self, overwrite: &[std::path::PathBuf]) {
+        let report = crate::tui::operations::save_dirty_files(
+            &mut self.profile,
+            &self.config.backup_dir(),
+            overwrite,
+        );
+        let list = |paths: &[std::path::PathBuf]| {
+            let names: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+            names.join(", ")
+        };
+        let mut parts: Vec<String> = Vec::new();
+        for (path, reason) in &report.failed {
+            let reason = reason
+                .as_deref()
+                .unwrap_or(self.messages.get("msg_file_read_only"));
+            let detail = format!("{}: {}", path.display(), reason);
+            parts.push(self.messages.fmt("msg_save_error", &[&detail]));
+        }
+        if !report.saved.is_empty() {
+            parts.push(
+                self.messages
+                    .fmt("msg_saved_files", &[&list(&report.saved)]),
+            );
+        }
+        if !report.changed.is_empty() {
+            parts.push(
+                self.messages
+                    .fmt("msg_overwrite_prompt", &[&list(&report.changed)]),
+            );
+            self.pending_overwrite = report.changed;
+            self.previous_mode = Some(self.mode.clone());
+            self.mode = crate::tui::state::AppMode::ConfirmOverwrite;
+            // Shown in a popup, one line each
+            self.message = Some(parts.join("\n"));
+            return;
+        }
+        self.message = Some(if parts.is_empty() {
+            self.messages.get("msg_no_unsaved_changes").into()
+        } else {
+            parts.join(" · ")
+        });
+    }
+
+    /// Drop the undo history, saying so when there was any.
+    pub(super) fn clear_undo_history(&mut self, message_key: &'static str) {
+        if !self.undo_stack.is_empty() || !self.redo_stack.is_empty() {
+            self.message = Some(self.messages.get(message_key).into());
+        }
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+    }
+
+    /// Show `text`, followed by a message already set in this action (a reload note).
+    pub(super) fn prepend_message(&mut self, text: String) {
+        self.message = Some(match self.message.take() {
+            Some(note) => format!("{text} · {note}"),
+            None => text,
+        });
+    }
+
+    /// Warning to append to a prompt when any of these files has unsaved edits.
+    fn unsaved_warning(&self, mut files: impl Iterator<Item = usize>) -> &'static str {
+        if files.any(|fi| self.profile.files[fi].dirty) {
+            self.messages.get("msg_unsaved_edits_lost")
+        } else {
+            ""
         }
     }
 
@@ -200,13 +267,14 @@ impl TuiApp {
             if let Some(TreeNode::Dir(g)) = self.profile.tree.get(ti) {
                 let pattern = g.source_pattern.clone();
                 let file_count = g.file_indices.len();
+                let unsaved = self.unsaved_warning(g.file_indices.iter().copied());
                 self.pending_remove_group_pattern = Some(pattern.clone());
                 self.previous_mode = Some(self.mode.clone());
                 self.mode = crate::tui::state::AppMode::ConfirmRemoveGroup;
-                self.message = Some(
-                    self.messages
-                        .fmt("msg_remove_group_prompt", &[&pattern, &file_count]),
-                );
+                self.message = Some(self.messages.fmt(
+                    "msg_remove_group_prompt",
+                    &[&pattern, &file_count, &unsaved],
+                ));
             }
         } else if let Some(ListItem::FileHeader(fi)) = self.visible_items.get(self.cursor) {
             let fi = *fi;
@@ -223,11 +291,7 @@ impl TuiApp {
                 self.pending_delete_file_fi = Some(fi);
                 self.previous_mode = Some(self.mode.clone());
                 self.mode = crate::tui::state::AppMode::ConfirmDeleteFile;
-                let unsaved = if self.profile.files[fi].dirty {
-                    self.messages.get("msg_unsaved_edits_lost")
-                } else {
-                    ""
-                };
+                let unsaved = self.unsaved_warning(std::iter::once(fi));
                 self.message = Some(
                     self.messages
                         .fmt("msg_move_file_trash_prompt", &[&name, &unsaved]),
@@ -249,6 +313,11 @@ impl TuiApp {
                     )
                 });
 
+            let unsaved = self.unsaved_warning(
+                (0..self.profile.files.len())
+                    .filter(|&i| affected_files.contains(&self.profile.files[i].path)),
+            );
+
             self.pending_remove_fi = Some(fi);
             self.previous_mode = Some(self.mode.clone());
             self.mode = crate::tui::state::AppMode::ConfirmRemoveFile;
@@ -256,7 +325,7 @@ impl TuiApp {
             if affected_files.len() <= 1 {
                 self.message = Some(
                     self.messages
-                        .fmt("msg_remove_file_single_prompt", &[&raw_pattern]),
+                        .fmt("msg_remove_file_single_prompt", &[&raw_pattern, &unsaved]),
                 );
             } else {
                 let other_files: Vec<String> = affected_files
@@ -266,7 +335,7 @@ impl TuiApp {
                     .collect();
                 self.message = Some(self.messages.fmt(
                     "msg_remove_file_multi_prompt",
-                    &[&raw_pattern, &other_files.join("\n")],
+                    &[&raw_pattern, &unsaved, &other_files.join("\n")],
                 ));
             }
         } else {

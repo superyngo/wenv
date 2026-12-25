@@ -87,15 +87,12 @@ impl TuiApp {
                             self.reload_profile()?;
                             let removed_count = before.saturating_sub(self.profile.files.len());
 
-                            if removed_count > 1 {
-                                self.message = Some(
-                                    self.messages
-                                        .fmt("msg_removed_files_from_config", &[&removed_count]),
-                                );
+                            self.prepend_message(if removed_count > 1 {
+                                self.messages
+                                    .fmt("msg_removed_files_from_config", &[&removed_count])
                             } else {
-                                self.message =
-                                    Some(self.messages.get("msg_removed_from_config").into());
-                            }
+                                self.messages.get("msg_removed_from_config").into()
+                            });
                         }
                     }
                 }
@@ -113,7 +110,7 @@ impl TuiApp {
                     } else {
                         self.selection.clear();
                         self.reload_profile()?;
-                        self.message = Some(
+                        self.prepend_message(
                             self.messages
                                 .fmt("msg_group_removed_from_config", &[&pattern]),
                         );
@@ -149,8 +146,9 @@ impl TuiApp {
                         Ok(()) => {
                             self.selection.clear();
                             self.reload_profile()?;
-                            self.message =
-                                Some(self.messages.fmt("msg_moved_to_trash", &[&path.display()]));
+                            self.prepend_message(
+                                self.messages.fmt("msg_moved_to_trash", &[&path.display()]),
+                            );
                         }
                         Err(e) => {
                             self.message = Some(self.messages.fmt("msg_trash_unavailable", &[&e]));
@@ -159,6 +157,11 @@ impl TuiApp {
                 }
                 self.mode = AppMode::Normal;
                 self.previous_mode = None;
+            }
+            AppMode::ConfirmOverwrite => {
+                self.mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
+                let paths = std::mem::take(&mut self.pending_overwrite);
+                self.action_save(&paths);
             }
             AppMode::ShowingDetail | AppMode::ShowingHelp => {
                 self.mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
@@ -247,13 +250,15 @@ impl TuiApp {
                             if let Some(fi) = new_fi {
                                 self.profile.files[fi].expanded = true;
                                 if warn_unmatched {
-                                    self.message =
-                                        Some(self.messages.get("msg_created_unmatched").into());
+                                    self.prepend_message(
+                                        self.messages.get("msg_created_unmatched").into(),
+                                    );
                                 }
                                 return Ok(EditorRequest::EditFile(fi));
                             }
-                            self.message =
-                                Some(self.messages.fmt("msg_created", &[&path.display()]));
+                            self.prepend_message(
+                                self.messages.fmt("msg_created", &[&path.display()]),
+                            );
                         }
                     }
                 }
@@ -320,6 +325,11 @@ impl TuiApp {
                 self.pending_undo = None;
                 self.mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
                 self.message = Some(self.messages.get("msg_cancelled").into());
+            }
+            AppMode::ConfirmOverwrite => {
+                self.pending_overwrite.clear();
+                self.mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
+                self.message = Some(self.messages.get("msg_not_saved_edits_kept").into());
             }
             AppMode::ConfirmQuit => {
                 self.mode = AppMode::Normal;

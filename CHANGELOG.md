@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: record the 2026-12-25 code audit (1 critical, 8 high, 7 medium, 9 low) and add backlog rows B7–B20
 - fix: never write files that are read-only, unreadable or not valid text; an unreadable file or a failed action no longer ends the session (audit C1, H3, H6)
 - fix: keep backups in `~/.config/wenv/backups/` instead of beside the file, where a shell could load them; existing `.bak` files are left in place (audit H5)
+- fix: ask before overwriting a file another program changed; undo after a save counts as unsaved, and undo no longer misplaces files or erases external edits; one failed save does not stop the others (audit H1, H2, H4, M3)
 
 ### 2026-12-23
 

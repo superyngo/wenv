@@ -323,7 +323,7 @@ impl TuiApp {
                 .unwrap_or(0);
             self.cursor = cursor_pos;
             self.clamp_scroll_offset();
-            self.message = Some(self.messages.get("msg_file_moved").into());
+            self.prepend_message(self.messages.get("msg_file_moved").into());
         }
     }
 

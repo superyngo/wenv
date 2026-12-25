@@ -240,7 +240,8 @@ pub fn draw(f: &mut Frame, app: &mut TuiApp) {
         | AppMode::ConfirmQuit
         | AppMode::ConfirmRemoveFile
         | AppMode::ConfirmCreateFile
-        | AppMode::ConfirmDeleteFile => {
+        | AppMode::ConfirmDeleteFile
+        | AppMode::ConfirmOverwrite => {
             draw_confirm_popup(f, f.area(), app);
         }
         AppMode::ShowingDetail => {

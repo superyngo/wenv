@@ -17,7 +17,11 @@ pub enum ListItem {
 pub struct ProfileFile {
     pub path: PathBuf,
     pub entries: Vec<Entry>,
+    /// Text last read from or written to disk; `entries` holds the current state.
     pub content: String,
+    /// Bytes last read from or written to disk. A difference from the file on disk
+    /// means another program changed it.
+    pub disk: Option<Vec<u8>>,
     pub expanded: bool,
     pub dirty: bool,
     pub exists: bool,
@@ -53,12 +57,24 @@ pub struct ShellProfile {
     pub tree: Vec<TreeNode>,
 }
 
+/// `Entry.value` is in separator format (N lines = N-1 `\n`); file text needs
+/// terminator format (each entry value terminated by `\n`).
+fn entries_text(entries: &[Entry]) -> String {
+    let mut text = String::new();
+    for entry in entries {
+        text.push_str(&entry.value);
+        text.push('\n');
+    }
+    text
+}
+
 impl ProfileFile {
     pub fn new(path: PathBuf, exists: bool, display_label: String) -> Self {
         Self {
             path,
             entries: Vec::new(),
             content: String::new(),
+            disk: None,
             expanded: false,
             dirty: false,
             exists,
@@ -73,10 +89,12 @@ impl ProfileFile {
     pub fn new_with_entries(path: PathBuf, entries: Vec<Entry>, expanded: bool) -> Self {
         let exists = true;
         let display_label = path.to_string_lossy().to_string();
+        let content = entries_text(&entries);
         Self {
             path,
             entries,
-            content: String::new(),
+            content,
+            disk: None,
             expanded,
             dirty: false,
             exists,
@@ -92,9 +110,9 @@ impl ProfileFile {
     pub fn load_from_disk(&mut self, parser: &dyn crate::parser::Parser, fi: usize) {
         let decoded = std::fs::read(&self.path)
             .map_err(anyhow::Error::from)
-            .and_then(|bytes| TextFormat::decode(&bytes));
+            .and_then(|bytes| TextFormat::decode(&bytes).map(|text| (text, bytes)));
         match decoded {
-            Ok((content, format)) => {
+            Ok(((content, format), bytes)) => {
                 // An empty file has no entries (the parser yields one blank row for "")
                 self.entries = if content.is_empty() {
                     Vec::new()
@@ -105,12 +123,14 @@ impl ProfileFile {
                     e.file_index = fi;
                 }
                 self.content = content;
+                self.disk = Some(bytes);
                 self.format = format;
                 self.load_error = None;
             }
             Err(e) => {
                 self.entries.clear();
                 self.content.clear();
+                self.disk = None;
                 self.load_error = Some(format!("{}: {}", self.path.display(), e));
             }
         }
@@ -123,6 +143,28 @@ impl ProfileFile {
         self.writable = self.exists
             && self.load_error.is_none()
             && crate::utils::path::check_writable(&self.path);
+    }
+
+    /// Text the current entries would be saved as (before encoding).
+    pub fn current_text(&self) -> String {
+        entries_text(&self.entries)
+    }
+
+    /// Set `dirty` by comparing the entries with what is on disk.
+    pub fn refresh_dirty(&mut self) {
+        let current = self.current_text();
+        // `content` lacks the last newline when the file does; saving replays that
+        self.dirty =
+            current != self.content && current.strip_suffix('\n') != Some(self.content.as_str());
+    }
+
+    /// Whether another program changed, created or removed the file since wenv last
+    /// read or wrote it.
+    pub fn changed_on_disk(&self) -> bool {
+        match std::fs::read(&self.path) {
+            Ok(bytes) => self.disk.as_ref() != Some(&bytes),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound || self.disk.is_some(),
+        }
     }
 
     pub fn entry_count(&self) -> usize {

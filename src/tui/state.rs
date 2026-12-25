@@ -18,6 +18,8 @@ pub enum AppMode {
     ConfirmCreateFile,
     /// Confirm moving a real on-disk file (a group member) to the trash.
     ConfirmDeleteFile,
+    /// Confirm saving over files that another program changed.
+    ConfirmOverwrite,
     MovingFile,
     SelectingSnippet,
     /// Editing a single-line entry's raw value in-place (no external editor).
@@ -37,7 +39,7 @@ pub struct InlineEditState {
 }
 
 pub struct UndoSnapshot {
-    pub file_states: Vec<(std::path::PathBuf, String, Vec<crate::model::Entry>, bool)>, // (path, content, entries, dirty)
+    pub file_states: Vec<(std::path::PathBuf, Vec<crate::model::Entry>)>, // (path, entries)
 }
 
 pub struct MoveState {

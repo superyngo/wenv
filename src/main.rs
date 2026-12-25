@@ -44,6 +44,7 @@ fn startup_file_check(
                     Ok(_) => {
                         file.exists = true;
                         file.content = String::new();
+                        file.disk = Some(Vec::new());
                         println!("  ✓ Created: {}", file.path.display());
                     }
                     Err(e) => {
