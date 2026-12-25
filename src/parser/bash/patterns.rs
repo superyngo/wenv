@@ -74,6 +74,15 @@ lazy_static! {
         r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)='"#
     ).unwrap();
 
+    /// Matches an alias whose value is one word made of quoted and unquoted parts,
+    /// used for values over several lines: `alias name='it'\''s …'`
+    ///
+    /// Captures:
+    /// - Group 1: alias name
+    pub static ref ALIAS_JOINED_RE: Regex = Regex::new(
+        r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)=(?:\$'(?:[^'\\]|\\(?s:.))*'|'[^']*'|"(?:[^"\\]|\\(?s:.))*"|\\.|[^\s'"\\])+(?:\s*(?:#.*)?)?$"#
+    ).unwrap();
+
     // =========================================================================
     // Export (Environment Variable) Patterns
     // =========================================================================
@@ -84,7 +93,7 @@ lazy_static! {
     /// - Group 1: variable name (word characters only)
     /// - Group 2: value (everything after `=`)
     pub static ref EXPORT_RE: Regex = Regex::new(
-        r#"^export\s+(\w+)=(.*)$"#
+        r#"^export\s+(\w+)=((?s:.*))$"#
     ).unwrap();
 
     /// Matches the start of a potentially multi-line export.
@@ -104,7 +113,7 @@ lazy_static! {
     /// Captures:
     /// - Group 1: file path (everything after source/.)
     pub static ref SOURCE_RE: Regex = Regex::new(
-        r#"^(?:source|\.)\s+(.+)$"#
+        r#"^(?:source|\.)\s+((?s:.+))$"#
     ).unwrap();
 
     // =========================================================================

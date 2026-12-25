@@ -6,22 +6,24 @@
 //!
 //! | Type | Pattern | Multi-line |
 //! |------|---------|------------|
-//! | Alias | `alias name='value'` | ✅ Single-quote boundary |
-//! | EnvVar | `export VAR=value` | ✅ Single-quote boundary |
+//! | Alias | `alias name='value'` | ✅ Joined lines |
+//! | EnvVar | `export VAR=value` | ✅ Joined lines |
 //! | Function | `func() { ... }` | ✅ Brace counting |
-//! | Source | `source file` or `. file` | ❌ |
+//! | Source | `source file` or `. file` | ✅ Joined lines |
 //! | Comment | `# text` | ✅ Adjacent merging |
 //! | Code | Control structures, other | ✅ Keyword tracking |
 //!
 //! ## Module Structure
 //!
+//! - [`lines`] - Joins the lines of quoted text, heredocs and `\` continuations
 //! - [`patterns`] - Regex definitions for syntax matching
 //! - [`control`] - Control structure detection (`if`/`fi`, etc.)
 //! - [`parsers`] - Individual entry parsing methods
 //!
 //! ## Parsing State Machine
 //!
-//! The parser uses a unified PendingBlock state machine. All entries pass
+//! Lines that belong together are joined into one statement first. The loop then
+//! works on statements and uses a unified PendingBlock state machine. All entries pass
 //! through the pending pattern:
 //!
 //! 1. Detect entry start and create PendingBlock with appropriate boundary type
@@ -34,10 +36,12 @@
 //! |------------|-----------------|---------------|
 //! | Function | `func() {` | brace_count = 0 |
 //! | Code Block | `if`/`while`/`for`/`case` | `fi`/`done`/`esac` |
-//! | Alias/Env | Odd single quotes | Even single quotes |
+//! | Quotes, heredoc, `\` | [`lines::statements`] | Closed again |
+//! | Alias/Env never closed | Odd single quotes | Even single quotes |
 //! | Comment | Line starts with `#` | Non-`#` line |
 
 pub mod control;
+pub mod lines;
 pub mod parsers;
 pub mod patterns;
 
@@ -163,15 +167,25 @@ impl Parser for BashParser {
             &lines_vec[..]
         };
 
-        for (line_num, line) in lines_to_process.iter().enumerate() {
-            let line_number = line_num + 1;
-            let trimmed = line.trim();
+        let mut next_line = 1;
+        for statement in lines::statements(lines_to_process) {
+            let line = statement.text.as_ref();
+            let line_number = next_line;
+            next_line += statement.lines;
+            let last_line = next_line - 1;
+            let trimmed = statement.code.trim();
+            let bare = statement.bare.trim();
+
+            // The block holding the statement before this one reaches up to here
+            if let Some(block) = active_block.as_mut().or(pending_entry.as_mut()) {
+                block.end_line = line_number - 1;
+            }
 
             // ------------------------------------------------------------------
             // Handle active multi-line block (function, control, alias, env)
             // ------------------------------------------------------------------
             if let Some(ref mut block) = active_block {
-                block.add_line(line, line_number);
+                block.add_line(line, last_line);
 
                 match &mut block.boundary {
                     BoundaryType::BraceCounting {
@@ -179,14 +193,18 @@ impl Parser for BashParser {
                         ..
                     } => {
                         // Function body
-                        let (open, close) = count_braces_outside_quotes(trimmed);
+                        let (open, close) = count_braces_outside_quotes(bare);
                         *brace_count += open as i32;
                         *brace_count = (*brace_count).saturating_sub(close as i32);
 
                         if *brace_count == 0 {
                             let entry = self.build_entry_from_pending(active_block.take().unwrap());
                             // Set as pending to absorb trailing blanks
-                            pending_entry = Some(entry_to_trailing_pending(entry));
+                            let mut pending = entry_to_trailing_pending(entry);
+                            if pending.entry_hint == Some(EntryType::Code) {
+                                pending.name = None; // named after its final line range
+                            }
+                            pending_entry = Some(pending);
                         }
                     }
                     BoundaryType::QuoteCounting {
@@ -207,7 +225,7 @@ impl Parser for BashParser {
                         ref mut parenthesis_count,
                     } => {
                         // Multi-line parenthesis structure (e.g., plugins=(...))
-                        let (open, close) = count_parens_outside_quotes(trimmed);
+                        let (open, close) = count_parens_outside_quotes(bare);
                         *parenthesis_count += open as i32;
                         *parenthesis_count = (*parenthesis_count).saturating_sub(close as i32);
 
@@ -219,7 +237,7 @@ impl Parser for BashParser {
                     }
                     BoundaryType::KeywordTracking { ref mut depth } => {
                         // Control structure
-                        let (start_count, end_count) = count_control(trimmed);
+                        let (start_count, end_count) = count_control(bare);
                         *depth = (*depth + start_count).saturating_sub(end_count);
 
                         if *depth == 0 {
@@ -255,7 +273,7 @@ impl Parser for BashParser {
             let (start_count, end_count) = if detect_function_start(trimmed).is_some() {
                 (0, 0) // `f() { if …; then` is a function, tracked by its braces
             } else {
-                count_control(trimmed)
+                count_control(bare)
             };
             control_depth = (control_depth + start_count).saturating_sub(end_count);
 
@@ -333,6 +351,7 @@ impl Parser for BashParser {
             match try_parse_alias(trimmed, line_number) {
                 ParseEvent::Complete(mut entry) => {
                     entry.value = line.to_string();
+                    entry.end_line = Some(last_line);
                     commit_structured_entry(&mut result, &mut pending_entry, entry, |b| {
                         self.build_entry_from_pending(b)
                     });
@@ -363,6 +382,7 @@ impl Parser for BashParser {
             match try_parse_env(trimmed, line_number) {
                 ParseEvent::Complete(mut entry) => {
                     entry.value = line.to_string();
+                    entry.end_line = Some(last_line);
                     commit_structured_entry(&mut result, &mut pending_entry, entry, |b| {
                         self.build_entry_from_pending(b)
                     });
@@ -393,6 +413,7 @@ impl Parser for BashParser {
             match try_parse_source(trimmed, line_number) {
                 ParseEvent::Complete(mut entry) => {
                     entry.value = line.to_string();
+                    entry.end_line = Some(last_line);
                     commit_structured_entry(&mut result, &mut pending_entry, entry, |b| {
                         self.build_entry_from_pending(b)
                     });
@@ -408,16 +429,16 @@ impl Parser for BashParser {
 
             // Try function
             if let Some((func_name, is_anonymous)) = detect_function_start(trimmed) {
-                let (open, close) = count_braces_outside_quotes(trimmed);
+                let (open, close) = count_braces_outside_quotes(bare);
                 let brace_count = (open as i32).saturating_sub(close as i32);
 
                 // Check if single-line function
-                let is_single_line = brace_count == 0 && trimmed.contains('}');
+                let is_single_line = brace_count == 0 && bare.contains('}');
 
                 // Generate name for anonymous function if needed
                 let name = if is_anonymous {
-                    if is_single_line {
-                        format!("(fL{})", line_number)
+                    if is_single_line && last_line > line_number {
+                        format!("(fL{}-L{})", line_number, last_line)
                     } else {
                         // Will update with end_line later
                         format!("(fL{})", line_number)
@@ -430,7 +451,7 @@ impl Parser for BashParser {
                     // Single-line function: build entry directly
                     let entry = Entry::new(EntryType::Function, name, line.to_string())
                         .with_line_number(line_number)
-                        .with_end_line(line_number);
+                        .with_end_line(last_line);
                     commit_structured_entry(&mut result, &mut pending_entry, entry, |b| {
                         self.build_entry_from_pending(b)
                     });
@@ -465,11 +486,23 @@ impl Parser for BashParser {
             // ------------------------------------------------------------------
             // Check for multi-line parenthesis structure (e.g., plugins=(...))
             // ------------------------------------------------------------------
-            let (open_paren, close_paren) = count_parens_outside_quotes(trimmed);
-            if open_paren > close_paren {
+            let (open_paren, close_paren) = count_parens_outside_quotes(bare);
+            let (open_brace, close_brace) = count_braces_outside_quotes(bare);
+            let boundary = if open_paren > close_paren {
                 // Start multi-line parenthesis structure
-                let parenthesis_count = (open_paren - close_paren) as i32;
-
+                Some(BoundaryType::ParenthesisCounting {
+                    parenthesis_count: (open_paren - close_paren) as i32,
+                })
+            } else if statement.lines > 1 && open_brace > close_brace {
+                // `test || \` with a function or `{` on the next line
+                Some(BoundaryType::BraceCounting {
+                    brace_count: (open_brace - close_brace) as i32,
+                    block_comment_depth: 0,
+                })
+            } else {
+                None
+            };
+            if let Some(boundary) = boundary {
                 let (merged_first_line, start_line) = merge_pending_first_line(
                     &mut result,
                     &mut pending_entry,
@@ -482,7 +515,7 @@ impl Parser for BashParser {
                     lines: vec![merged_first_line],
                     start_line,
                     end_line: line_number,
-                    boundary: BoundaryType::ParenthesisCounting { parenthesis_count },
+                    boundary,
                     entry_hint: Some(EntryType::Code),
                     name: None,
                     value: None,
@@ -502,6 +535,10 @@ impl Parser for BashParser {
         }
 
         // === Flush remaining state ===
+
+        if let Some(block) = active_block.as_mut().or(pending_entry.as_mut()) {
+            block.end_line = next_line - 1;
+        }
 
         // Flush remaining pending entry
         if let Some(entry) = self.flush_pending_comment_code(&mut pending_entry) {

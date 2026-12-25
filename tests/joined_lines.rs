@@ -1,0 +1,150 @@
+//! Text over several lines stays in one entry (audit M5).
+
+use wenv::model::EntryType::{self, Alias, Code, EnvVar, Function, Source};
+use wenv::parser::{BashParser, Parser};
+
+/// Types, names and line ranges; also checks that the sample rebuilds byte for byte.
+fn outline(content: &str) -> Vec<(EntryType, String, usize, usize)> {
+    let entries = BashParser::new().parse(content).entries;
+    let rebuilt: String = entries.iter().map(|e| format!("{}\n", e.value)).collect();
+    assert_eq!(rebuilt, content, "sample must rebuild byte for byte");
+    entries
+        .into_iter()
+        .map(|e| {
+            let lines = (e.line_number.unwrap(), e.end_line.unwrap());
+            (e.entry_type, e.name, lines.0, lines.1)
+        })
+        .collect()
+}
+
+/// `text` must be one entry, and the aliases around it entries of their own.
+#[track_caller]
+fn one_entry(text: &str, entry_type: EntryType, name: &str) {
+    let n = text.lines().count();
+    let name = match entry_type {
+        Code => format!("L2-L{}", n + 1),
+        _ => name.to_string(),
+    };
+    assert_eq!(
+        outline(&format!("alias a0=1\n{text}\nalias z=1\n")),
+        [
+            (Alias, "a0".to_string(), 1, 1),
+            (entry_type, name, 2, n + 1),
+            (Alias, "z".to_string(), n + 2, n + 2)
+        ],
+        "{text}"
+    );
+}
+
+#[test]
+fn heredocs_stay_whole() {
+    for text in [
+        "cat <<EOF\nalias x=1\nexport Y=2\nEOF",
+        "cat <<'EOF' > f # it's\nit's\nalias x=1\nEOF",
+        "cat <<-EOF\n\talias x=1\n\tEOF",
+        "cat <<A <<B\nalias x=1\nA\nalias y=1\nB",
+        "cat <<EOF\nif you like\nEOF",
+        "if a; then\ncat <<EOF\nfi\nalias x=1\nEOF\nfi",
+    ] {
+        one_entry(text, Code, "");
+    }
+    for body in ["}\nalias x=1", "{", "it's"] {
+        one_entry(
+            &format!("f() {{\ncat <<EOF\n{body}\nEOF\n}}"),
+            Function,
+            "f",
+        );
+    }
+    one_entry("export A=$(cat <<EOF\nalias x=1\nEOF\n)", EnvVar, "A");
+}
+
+#[test]
+fn quoted_text_stays_whole() {
+    one_entry("export A=\"one\nalias x=1\ntwo\"", EnvVar, "A");
+    one_entry("export A=$'it\\'s\nalias x=1'", EnvVar, "A");
+    one_entry("export A='x\\\n'\"it's\n\"", EnvVar, "A");
+    one_entry("alias a=\"one\nexport B=1\ntwo\"", Alias, "a");
+    one_entry("alias a=\"one \\\"\nexport B=1\ntwo\"  # it's", Alias, "a");
+    one_entry("alias a='it'\\''s\nmore'", Alias, "a");
+    one_entry("echo \"one\nalias x=1\ntwo\"", Code, "");
+    one_entry("echo 'one\nalias x=1\ntwo'", Code, "");
+    one_entry("echo '\nif a; then\n'", Code, "");
+    one_entry("f() {\necho \"\n}\n\"\nalias q=1\n}", Function, "f");
+    one_entry("f() { echo \"\n}\"; }", Function, "f");
+    one_entry("() { echo '\n'; }", Function, "(fL2-L3)");
+}
+
+#[test]
+fn escaped_quotes_do_not_hide_a_brace() {
+    one_entry("f() {\nk=\"${m//[\\\":]}\"\nalias x=1\n}", Function, "f");
+}
+
+#[test]
+fn continued_lines_stay_whole() {
+    one_entry("export A=one\\\ntwo", EnvVar, "A");
+    one_entry("export A=\"one\\\nalias x=1\"", EnvVar, "A");
+    one_entry("alias a=one\\\ntwo", Alias, "a");
+    one_entry("source ~/dir/\\\nmore.sh", Source, "more");
+    one_entry("run \\\nalias x=1", Code, "");
+    one_entry("a || \\\nf() {\nalias x=1\n}", Code, "");
+    one_entry("if a \\\n&& b; then\nalias x=1\nfi", Code, "");
+}
+
+#[test]
+fn a_comment_above_joins_as_for_one_line() {
+    assert_eq!(
+        outline("# about\nexport A=\"\n\"\n\nalias z=1\n"),
+        [
+            (EnvVar, "A".to_string(), 1, 4),
+            (Alias, "z".to_string(), 5, 5)
+        ]
+    );
+    assert_eq!(
+        outline("a || \\\n{\nalias x=1\n}\n\nalias z=1\n"),
+        [
+            (Code, "L1-L5".to_string(), 1, 5),
+            (Alias, "z".to_string(), 6, 6)
+        ]
+    );
+}
+
+#[test]
+fn lines_that_only_look_open_stand_alone() {
+    for line in [
+        "cat <<< word",
+        "echo $((1<<2))",
+        "((x = 1<<2))",
+        "echo # it's",
+        "echo \"$(echo \"it's\")\"",
+        "echo \\\"",
+        "echo $# ${#a} \"${b:-it's}\"",
+        "echo 'never closed",
+        "echo \"never closed",
+        "cat <<EOF",
+        "echo $(never closed \\' ",
+    ] {
+        let found = outline(&format!("{line}\n\nalias z=1\n"));
+        // An open parenthesis is still followed by the parser, as before
+        if !line.contains("$(never") {
+            assert_eq!(
+                found.last(),
+                Some(&(Alias, "z".to_string(), 3, 3)),
+                "{line}"
+            );
+        }
+    }
+    for line in [
+        "export A=\"o\\\"ne\"",
+        "export A='x\\'",
+        "export A='x'\"it's\"",
+    ] {
+        assert_eq!(
+            outline(&format!("{line}\nalias z=1\n")),
+            [
+                (EnvVar, "A".to_string(), 1, 1),
+                (Alias, "z".to_string(), 2, 2)
+            ],
+            "{line}"
+        );
+    }
+}

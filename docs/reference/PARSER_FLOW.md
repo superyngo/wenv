@@ -38,6 +38,13 @@ All lines pass through a unified `PendingBlock` state machine before becoming `E
 └─────────────────────────────────────────────────────────────┘
 ```
 
+## Joined Lines (Bash)
+
+`src/parser/bash/lines.rs` first joins the lines that belong together into one statement: quotes, `$(…)`,
+`${…}`, backticks, heredocs, and lines ending in `\`. The steps below work on statements, and braces,
+parentheses and keywords are counted without quoted text, heredoc bodies and comments. A quote or heredoc
+that never closes joins nothing: its first line is read on its own.
+
 ## Two-Level Pending State
 
 | State | Purpose | Block Types |
@@ -50,8 +57,8 @@ All lines pass through a unified `PendingBlock` state machine before becoming `E
 | BoundaryType | Detection | Completion |
 |--------------|-----------|------------|
 | `Complete` | Single-line entry | Immediate |
-| `BraceCounting` | `func() {` | `brace_count == 0` |
-| `QuoteCounting` | Odd single quotes | Even quote count |
+| `BraceCounting` | `func() {`, or joined lines that leave a `{` open | `brace_count == 0` |
+| `QuoteCounting` | Single quote that never closes (Bash); here-string (PowerShell) | Even quote count |
 | `KeywordTracking` | `if`/`while`/`for`/`case` | `fi`/`done`/`esac` (depth=0) |
 | `AdjacentMerging` | Comment/blank line | Non-matching line encountered |
 
@@ -145,6 +152,7 @@ pub enum BoundaryType {
 | `src/parser/pending.rs` | PendingBlock state machine |
 | `src/parser/bash/mod.rs` | Bash parser implementation |
 | `src/parser/pwsh/mod.rs` | PowerShell parser implementation |
+| `src/parser/bash/lines.rs` | Joins the lines of one statement |
 | `src/parser/bash/parsers.rs` | Entry-specific parsing (alias, export, etc.) |
 | `src/parser/bash/control.rs` | Control structure keyword detection |
 | `src/parser/bash/patterns.rs` | Regex patterns |

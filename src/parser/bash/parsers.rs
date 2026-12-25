@@ -24,9 +24,10 @@
 //! 2. Add `try_parse_*` method here returning `ParseEvent`
 //! 3. Call from main loop in `mod.rs`
 
+use super::lines::ends_in_single_quote;
 use super::patterns::*;
 use crate::model::{Entry, EntryType};
-use crate::parser::builders::{extract_comment, strip_quotes, QuotedValueBuilder};
+use crate::parser::builders::{extract_comment, strip_quotes};
 use crate::parser::{BoundaryType, ParseEvent};
 
 /// Try to parse a line as an alias.
@@ -38,7 +39,7 @@ use crate::parser::{BoundaryType, ParseEvent};
 ///
 /// # Arguments
 ///
-/// - `line`: The trimmed line to parse
+/// - `line`: The trimmed line, or joined lines, to parse
 /// - `line_num`: 1-based line number
 ///
 /// # Returns
@@ -68,7 +69,7 @@ pub fn try_parse_alias(line: &str, line_num: usize) -> ParseEvent {
     // a complete alias with value `'123`, preventing multi-line detection
     if let Some(caps) = ALIAS_MULTILINE_START_RE.captures(line) {
         // Verify it has an unclosed single quote
-        if QuotedValueBuilder::has_unclosed_single_quote(line) {
+        if ends_in_single_quote(line) {
             let name = caps[1].to_string();
             let quote_count = line.chars().filter(|&c| c == '\'').count();
             return ParseEvent::Started {
@@ -88,6 +89,16 @@ pub fn try_parse_alias(line: &str, line_num: usize) -> ParseEvent {
         );
     }
 
+    // A value over several lines may join quoted parts: `'it'\''s`
+    if line.contains('\n') {
+        if let Some(caps) = ALIAS_JOINED_RE.captures(line) {
+            return ParseEvent::Complete(
+                Entry::new(EntryType::Alias, caps[1].to_string(), line.to_string())
+                    .with_line_number(line_num),
+            );
+        }
+    }
+
     ParseEvent::None
 }
 
@@ -99,7 +110,7 @@ pub fn try_parse_alias(line: &str, line_num: usize) -> ParseEvent {
 ///
 /// # Arguments
 ///
-/// - `line`: The trimmed line to parse
+/// - `line`: The trimmed line, or joined lines, to parse
 /// - `line_num`: 1-based line number
 ///
 /// # Returns
@@ -111,7 +122,7 @@ pub fn try_parse_env(line: &str, line_num: usize) -> ParseEvent {
     // Check for multi-line export start FIRST
     // (before the general EXPORT_RE which would match but not handle multi-line)
     if let Some(caps) = EXPORT_MULTILINE_START_RE.captures(line) {
-        if QuotedValueBuilder::has_unclosed_single_quote(line) {
+        if ends_in_single_quote(line) {
             let name = caps[1].to_string();
             let quote_count = line.chars().filter(|&c| c == '\'').count();
             return ParseEvent::Started {
@@ -142,7 +153,7 @@ pub fn try_parse_env(line: &str, line_num: usize) -> ParseEvent {
 ///
 /// # Arguments
 ///
-/// - `line`: The trimmed line to parse
+/// - `line`: The trimmed line, or joined lines, to parse
 /// - `line_num`: 1-based line number
 ///
 /// # Returns
@@ -152,7 +163,7 @@ pub fn try_parse_env(line: &str, line_num: usize) -> ParseEvent {
 pub fn try_parse_source(line: &str, line_num: usize) -> ParseEvent {
     if let Some(caps) = SOURCE_RE.captures(line) {
         let (path_clean, _inline_comment) = extract_comment(&caps[1], '#');
-        let path = strip_quotes(&path_clean);
+        let path = strip_quotes(&path_clean).replace('\n', " ");
         // Extract filename (without extension) as name for TUI identification
         let name = std::path::Path::new(&path)
             .file_stem()
