@@ -35,6 +35,7 @@ quote cannot swallow the rest of the file.
 
 **Fix:** widen them, for `my-fn() {`, `my-fn()` with `{` on the next line, and `function my-fn {`.
 Expected: one Function entry named `my-fn`; an alias in its body is no longer listed.
+Found while comparing: `my-fn() ( … )` was whole as Code and would be split once named, so a body in parentheses is followed too.
 
 ### 3. Paths added by another program survive (B23)
 **Cause:** `Config::save` (`src/model/config.rs`) writes the lists loaded at start, **for every shell**. A wenv open for

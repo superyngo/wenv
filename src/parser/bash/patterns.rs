@@ -125,7 +125,7 @@ lazy_static! {
     /// Captures:
     /// - Group 1: function name
     pub static ref FUNC_START_RE: Regex = Regex::new(
-        r#"^(?:function\s+)?(\w+)\s*\(\s*\)\s*\{?"#
+        r#"^(?:function\s+)?([\w.:+@-]+)\s*\(\s*\)\s*\{?"#
     ).unwrap();
 
     /// Matches function with `function` keyword (no parentheses): `function name {`
@@ -133,7 +133,7 @@ lazy_static! {
     /// Captures:
     /// - Group 1: function name
     pub static ref FUNC_KEYWORD_RE: Regex = Regex::new(
-        r#"^function\s+(\w+)\s*\{"#
+        r#"^function\s+([\w.:+@-]+)\s*\{"#
     ).unwrap();
 
     /// Matches anonymous function: `() {`
@@ -237,11 +237,22 @@ mod tests {
 
         let caps = FUNC_START_RE.captures("function hello() {").unwrap();
         assert_eq!(&caps[1], "hello");
+
+        for name in ["my-fn", "my.fn", "_omz::help", "a+b", "@x"] {
+            let caps = FUNC_START_RE
+                .captures(&format!("{name}() {{"))
+                .map(|c| c[1].to_string());
+            assert_eq!(caps.as_deref(), Some(name));
+        }
+        assert!(FUNC_START_RE.captures("x=() {").is_none());
+        assert!(FUNC_START_RE.captures("echo $(a) {").is_none());
     }
 
     #[test]
     fn test_func_keyword_re() {
         let caps = FUNC_KEYWORD_RE.captures("function test {").unwrap();
         assert_eq!(&caps[1], "test");
+        let caps = FUNC_KEYWORD_RE.captures("function my-fn {").unwrap();
+        assert_eq!(&caps[1], "my-fn");
     }
 }

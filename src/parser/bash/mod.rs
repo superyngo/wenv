@@ -432,8 +432,15 @@ impl Parser for BashParser {
                 let (open, close) = count_braces_outside_quotes(bare);
                 let brace_count = (open as i32).saturating_sub(close as i32);
 
+                // `f() ( … )` was joined to its closing parenthesis
+                let after_name = |text: &str| -> Option<char> {
+                    text.split_once(')')?.1.trim_start().chars().next()
+                };
+                let is_joined_body =
+                    after_name(trimmed) == Some('(') && after_name(bare) != Some('(');
+
                 // Check if single-line function
-                let is_single_line = brace_count == 0 && bare.contains('}');
+                let is_single_line = brace_count == 0 && (bare.contains('}') || is_joined_body);
 
                 // Generate name for anonymous function if needed
                 let name = if is_anonymous {

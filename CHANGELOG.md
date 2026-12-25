@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: adding, removing or reordering files changes only the path lists in `config.toml`; comments, layout, unknown keys, line endings and BOM stay, and a file that cannot be parsed is no longer overwritten (audit M4)
 - docs: close backlog rows B16, B21 and B22 and the plan for keeping the user's text
 - - fix: heredocs, quoted text and `\` continuations over several lines stay in one entry in Bash and Zsh files; what is inside them no longer shows up as entries or ends the function or block around it (audit M5)
+- - fix: Bash and Zsh functions with `-`, `.`, `:`, `+` or `@` in their name, or a body in parentheses, are one function entry (audit M5)
 
 ### 2026-12-23
 

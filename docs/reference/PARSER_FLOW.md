@@ -41,7 +41,7 @@ All lines pass through a unified `PendingBlock` state machine before becoming `E
 ## Joined Lines (Bash)
 
 `src/parser/bash/lines.rs` first joins the lines that belong together into one statement: quotes, `$(…)`,
-`${…}`, backticks, heredocs, and lines ending in `\`. The steps below work on statements, and braces,
+`${…}`, backticks, heredocs, function bodies in parentheses, and lines ending in `\`. The steps below work on statements, and braces,
 parentheses and keywords are counted without quoted text, heredoc bodies and comments. A quote or heredoc
 that never closes joins nothing: its first line is read on its own.
 

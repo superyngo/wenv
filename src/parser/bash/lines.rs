@@ -1,9 +1,10 @@
 //! # Joined Lines
 //!
 //! Joins the lines that belong to one statement before the parser looks at them:
-//! text in quotes, `$(…)`, `${…}` and backticks, heredocs, and lines ending in `\`.
+//! text in quotes, `$(…)`, `${…}` and backticks, heredocs, function bodies in
+//! parentheses, and lines ending in `\`.
 //!
-//! Braces, parentheses and control keywords are not joined here; the parser counts
+//! Braces, other parentheses and control keywords are not joined here; the parser counts
 //! those over whole statements, using [`Statement::bare`].
 //!
 //! A quote or heredoc that never closes joins nothing: its first line stands alone and
@@ -78,7 +79,7 @@ enum Open {
     Backtick,
     /// `${…}`; in double quotes, `'` is plain text in `${x:-it's}`
     Param { plain_single: bool },
-    /// `$(…)`, with the parentheses and `case` blocks open inside it
+    /// `$(…)` or `f() (…)`, with the parentheses and `case` blocks open inside it
     Command {
         parens: usize,
         cases: usize,
@@ -287,6 +288,14 @@ impl Scanner {
                 _ => {}
             },
             Some(_) => {}
+            // A function body in parentheses: `f() ( … )`
+            None if c == '(' && self.code.trim_end().ends_with("()") => {
+                self.open.push(Open::Command {
+                    parens: 0,
+                    cases: 0,
+                    arithmetic: next == Some('('),
+                });
+            }
             None => match (c, next) {
                 ('(', Some('(')) => self.arithmetic = true,
                 (')', Some(')')) => self.arithmetic = false,

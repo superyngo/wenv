@@ -1,4 +1,4 @@
-//! Text over several lines stays in one entry (audit M5).
+//! Text over several lines, and functions with any usual name, stay in one entry (audit M5).
 
 use wenv::model::EntryType::{self, Alias, Code, EnvVar, Function, Source};
 use wenv::parser::{BashParser, Parser};
@@ -145,6 +145,40 @@ fn lines_that_only_look_open_stand_alone() {
                 (Alias, "z".to_string(), 2, 2)
             ],
             "{line}"
+        );
+    }
+}
+
+#[test]
+fn function_names_with_punctuation() {
+    for name in ["my-fn", "my.fn:a", "a+b", "@x", "_omz::help"] {
+        for head in [
+            format!("{name}() {{"),
+            format!("{name}()\n{{"),
+            format!("{name} () {{"),
+            format!("function {name} {{"),
+            format!("function {name}() {{"),
+        ] {
+            one_entry(
+                &format!("{head}\nalias x=1\nexport Y=2\n}}"),
+                Function,
+                name,
+            );
+        }
+        one_entry(&format!("{name}() {{ a; }}"), Function, name);
+    }
+}
+
+#[test]
+fn function_body_in_parentheses() {
+    for name in ["f", "my-fn"] {
+        one_entry(&format!("{name}() (\nalias x=1\n(b)\n)"), Function, name);
+        one_entry(&format!("{name}() ( a; (b) )"), Function, name);
+        let case = "case $1 in\nfunction) (g) ;;\nesac # )\ng() { a; }";
+        one_entry(
+            &format!("{name} () (\n{case}\nalias x=1\n)"),
+            Function,
+            name,
         );
     }
 }
