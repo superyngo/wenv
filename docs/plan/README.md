@@ -7,6 +7,7 @@ The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while w
 ## In progress
 
 - [BACKLOG.md](BACKLOG.md) — `In progress`
+- [2026-12-25-remaining-audit-items.md](2026-12-25-remaining-audit-items.md) — `In progress`
 
 ## Landed
 

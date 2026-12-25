@@ -22,6 +22,7 @@ fn outline(content: &str) -> Vec<(EntryType, String, usize, usize)> {
 fn one_entry(text: &str, entry_type: EntryType, name: &str) {
     let n = text.lines().count();
     let name = match entry_type {
+        Code if n == 1 => "L2".to_string(),
         Code => format!("L2-L{}", n + 1),
         _ => name.to_string(),
     };
@@ -180,5 +181,27 @@ fn function_body_in_parentheses() {
             Function,
             name,
         );
+    }
+}
+
+#[test]
+fn one_line_aliases_with_joined_quotes() {
+    for text in [
+        r#"alias a="say \"hi\" x""#,
+        r"alias a='it'\''s x'",
+        "alias a=$'a b'",
+        "alias -g a='x y'\"z w\" # it's",
+    ] {
+        one_entry(text, Alias, "a");
+    }
+    for text in [
+        "alias c='x y' d='p q'",
+        "alias e=\"a b\"; ls",
+        "alias e=\"a b\";ls",
+        "alias e='a b'&&ls",
+        "alias e='a b'>f",
+        "alias g=\"$(echo \"a b\")\"",
+    ] {
+        one_entry(text, Code, "");
     }
 }

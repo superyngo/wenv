@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- fix: Bash and Zsh aliases on one line with `\"` or `'\''` in their value are listed as aliases (B24)
+
 ### 2026-12-25
 
 - docs: re-pin to repo-guides 5.4.0 (instructions v8): the `conduct.approve-change` pin exempts the in-repo records `conduct.record-now` requires; no new MUST, no hunk skipped
@@ -24,10 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a comment followed by plain code is an entry of its own and no longer joins the alias, export, source, function or array below it (B22)
 - fix: adding, removing or reordering files changes only the path lists in `config.toml`; comments, layout, unknown keys, line endings and BOM stay, and a file that cannot be parsed is no longer overwritten (audit M4)
 - docs: close backlog rows B16, B21 and B22 and the plan for keeping the user's text
-- - fix: heredocs, quoted text and `\` continuations over several lines stay in one entry in Bash and Zsh files; what is inside them no longer shows up as entries or ends the function or block around it (audit M5)
-- - fix: Bash and Zsh functions with `-`, `.`, `:`, `+` or `@` in their name, or a body in parentheses, are one function entry (audit M5)
-- - fix: changing the file list in wenv keeps paths another program added to `config.toml` in the meantime, and no longer resets the lists of other shells (B23)
-- - docs: close backlog rows B17 and B23 and the plan for joined lines and the shared config
+- fix: heredocs, quoted text and `\` continuations over several lines stay in one entry in Bash and Zsh files; what is inside them no longer shows up as entries or ends the function or block around it (audit M5)
+- fix: Bash and Zsh functions with `-`, `.`, `:`, `+` or `@` in their name, or a body in parentheses, are one function entry (audit M5)
+- fix: changing the file list in wenv keeps paths another program added to `config.toml` in the meantime, and no longer resets the lists of other shells (B23)
+- docs: close backlog rows B17 and B23 and the plan for joined lines and the shared config
 
 ### 2026-12-23
 

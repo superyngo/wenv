@@ -89,14 +89,12 @@ pub fn try_parse_alias(line: &str, line_num: usize) -> ParseEvent {
         );
     }
 
-    // A value over several lines may join quoted parts: `'it'\''s`
-    if line.contains('\n') {
-        if let Some(caps) = ALIAS_JOINED_RE.captures(line) {
-            return ParseEvent::Complete(
-                Entry::new(EntryType::Alias, caps[1].to_string(), line.to_string())
-                    .with_line_number(line_num),
-            );
-        }
+    // A value may join quoted parts: `'it'\''s`
+    if let Some(caps) = ALIAS_JOINED_RE.captures(line) {
+        return ParseEvent::Complete(
+            Entry::new(EntryType::Alias, caps[1].to_string(), line.to_string())
+                .with_line_number(line_num),
+        );
     }
 
     ParseEvent::None

@@ -74,13 +74,13 @@ lazy_static! {
         r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)='"#
     ).unwrap();
 
-    /// Matches an alias whose value is one word made of quoted and unquoted parts,
-    /// used for values over several lines: `alias name='it'\''s …'`
+    /// Matches an alias whose value is one word made of quoted and unquoted parts:
+    /// `alias name='it'\''s …'`. A second command on the line (`;ls`, `&&ls`) does not match.
     ///
     /// Captures:
     /// - Group 1: alias name
     pub static ref ALIAS_JOINED_RE: Regex = Regex::new(
-        r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)=(?:\$'(?:[^'\\]|\\(?s:.))*'|'[^']*'|"(?:[^"\\]|\\(?s:.))*"|\\.|[^\s'"\\])+(?:\s*(?:#.*)?)?$"#
+        r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)=(?:\$'(?:[^'\\]|\\(?s:.))*'|'[^']*'|"(?:[^"\\]|\\(?s:.))*"|\\.|[^\s'"\\;&|<>()])+(?:\s*(?:#.*)?)?$"#
     ).unwrap();
 
     // =========================================================================
