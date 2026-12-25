@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - fix: Bash and Zsh aliases on one line with `\"` or `'\''` in their value are listed as aliases (B24)
 - fix: a top-level `{ … }` block in Bash and Zsh files is one entry; aliases and exports inside it are no longer listed one by one, as in an `if` block (B25)
+- fix: `$A/$AB` in a config path expands each variable on its own, and a folder such as `/home/wenx` is no longer shown as `~x` (audit L9)
+- fix: UTF-16 files in a folder or glob group are listed (audit L7)
+- fix: saving keeps the owner and group of the file on Linux and macOS, for example under `sudo` (audit L3)
 
 ### 2026-12-25
 

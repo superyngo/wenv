@@ -43,7 +43,7 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 /// Atomically replace `path` with `bytes`.
 ///
 /// Symlinks are resolved first so the link itself survives (stow/chezmoi setups), existing
-/// permissions are preserved, and the previous contents are copied to [`backup_path`] when
+/// owner, group and permissions are preserved where the system allows it, and the previous contents are copied to [`backup_path`] when
 /// `backup_dir` is given. Falls back to a direct write when the directory is not writable.
 pub fn atomic_write(path: &Path, bytes: &[u8], backup_dir: Option<&Path>) -> Result<()> {
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -74,6 +74,13 @@ pub fn atomic_write(path: &Path, bytes: &[u8], backup_dir: Option<&Path>) -> Res
         .and_then(|_| tmp.as_file().sync_all())
         .with_context(|| format!("Failed to write {}", target.display()))?;
     if let Some(meta) = existing {
+        // Before the permissions, because changing the owner can reset them
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{chown, MetadataExt};
+            chown(tmp.path(), None, Some(meta.gid())).ok();
+            chown(tmp.path(), Some(meta.uid()), None).ok();
+        }
         std::fs::set_permissions(tmp.path(), meta.permissions()).ok();
     }
     tmp.persist(&target)
@@ -113,6 +120,28 @@ mod tests {
         let backups = dir.path().join("backups");
         atomic_write(&p, b"x", Some(&backups)).unwrap();
         assert!(!backups.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_atomic_write_keeps_group() {
+        use std::os::unix::fs::{chown, MetadataExt};
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("rc");
+        std::fs::write(&p, "old").unwrap();
+        let usual = std::fs::metadata(&p).unwrap().gid();
+        let output = std::process::Command::new("id").arg("-G").output().unwrap();
+        let groups = String::from_utf8(output.stdout).unwrap();
+        // Another group of the user; without one there is nothing to check
+        let Some(other) = groups
+            .split_whitespace()
+            .filter_map(|id| id.parse().ok())
+            .find(|id| *id != usual && chown(&p, None, Some(*id)).is_ok())
+        else {
+            return;
+        };
+        atomic_write(&p, b"new", None).unwrap();
+        assert_eq!(std::fs::metadata(&p).unwrap().gid(), other);
     }
 
     #[cfg(unix)]

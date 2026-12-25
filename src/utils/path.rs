@@ -18,8 +18,8 @@ pub fn check_writable(path: &Path) -> bool {
     }
 }
 
-/// Returns true if the file at `path` appears to be text (no null bytes
-/// in the first 8 KiB). Missing files or unreadable files return true so
+/// Returns true if the file at `path` appears to be text (a UTF-16 byte order
+/// mark, or no null bytes in the first 8 KiB). Missing files or unreadable files return true so
 /// the dir-expansion filter doesn't accidentally hide pending or transient
 /// entries.
 pub fn is_likely_text(path: &std::path::Path) -> bool {
@@ -29,7 +29,8 @@ pub fn is_likely_text(path: &std::path::Path) -> bool {
     };
     let mut buf = [0u8; 8192];
     let n = f.read(&mut buf).unwrap_or(0);
-    !buf[..n].contains(&0)
+    let start = &buf[..n];
+    start.starts_with(&[0xFF, 0xFE]) || start.starts_with(&[0xFE, 0xFF]) || !start.contains(&0)
 }
 
 /// Probe whether `dir` is writable by attempting to create and delete a
@@ -73,6 +74,16 @@ mod tests {
         let mut f = std::fs::File::create(&p).unwrap();
         f.write_all(&[0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01]).unwrap();
         assert!(!is_likely_text(&p));
+    }
+
+    #[test]
+    fn is_likely_text_accepts_utf16() {
+        let dir = tempdir().unwrap();
+        let p = dir.path().join("profile.ps1");
+        for bytes in [[0xFF, 0xFE, b'a', 0], [0xFE, 0xFF, 0, b'a']] {
+            std::fs::write(&p, bytes).unwrap();
+            assert!(is_likely_text(&p));
+        }
     }
 
     #[test]

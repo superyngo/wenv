@@ -38,30 +38,24 @@ pub(crate) static VAR_WIN_RE: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"%([A-Za-z_][A-Za-z0-9_]*)%").unwrap());
 
 pub fn expand_env_vars(path: &str) -> String {
-    let mut result = path.to_string();
-
     // Unix-style $VAR expansion
-    for cap in VAR_UNIX_RE.captures_iter(path) {
-        let var_name = &cap[1];
-        if let Ok(val) = std::env::var(var_name) {
-            result = result.replace(&cap[0], &val);
-        } else if var_name == "PROFILE" {
-            if let Some(val) = query_powershell_profile() {
-                result = result.replace(&cap[0], &val);
-            }
-        }
-    }
+    let expanded = VAR_UNIX_RE.replace_all(path, |cap: &regex::Captures| {
+        std::env::var(&cap[1])
+            .ok()
+            .or_else(|| {
+                (&cap[1] == "PROFILE")
+                    .then(query_powershell_profile)
+                    .flatten()
+            })
+            .unwrap_or_else(|| cap[0].to_string())
+    });
 
     // Windows-style %VAR% expansion
-    let snapshot = result.clone();
-    for cap in VAR_WIN_RE.captures_iter(&snapshot) {
-        let var_name = &cap[1];
-        if let Ok(val) = std::env::var(var_name) {
-            result = result.replace(&cap[0], &val);
-        }
-    }
-
-    result
+    VAR_WIN_RE
+        .replace_all(&expanded, |cap: &regex::Captures| {
+            std::env::var(&cap[1]).unwrap_or_else(|_| cap[0].to_string())
+        })
+        .into_owned()
 }
 
 /// Query PowerShell for the $PROFILE path when not available as env var.
@@ -136,9 +130,12 @@ fn contains_var(pat: &str) -> bool {
 
 pub fn tilde_collapse(expanded: &str) -> String {
     if let Some(home) = dirs::home_dir() {
-        let h = home.to_string_lossy();
-        if expanded.starts_with(h.as_ref()) {
-            return format!("~{}", &expanded[h.len()..]);
+        let home = home.to_string_lossy();
+        if let Some(rest) = expanded.strip_prefix(home.trim_end_matches(std::path::is_separator)) {
+            // `/home/wenx` is not inside `/home/wen`
+            if rest.is_empty() || rest.starts_with(std::path::is_separator) {
+                return format!("~{rest}");
+            }
         }
     }
     expanded.to_string()
@@ -265,4 +262,34 @@ pub fn resolve_patterns(patterns: &[String]) -> Vec<ResolvedPattern> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_variable_is_replaced_at_its_own_place() {
+        std::env::set_var("WENV_T", "/x");
+        std::env::set_var("WENV_TB", "/y");
+        std::env::set_var("WENV_TV", "$WENV_T");
+        for (path, expected) in [
+            ("$WENV_T/$WENV_TB", "/x//y"),
+            ("%WENV_T%/%WENV_TB%", "/x//y"),
+            ("$WENV_T/$WENV_TNONE", "/x/$WENV_TNONE"),
+            ("$WENV_TV/$WENV_T", "$WENV_T//x"),
+        ] {
+            assert_eq!(expand_env_vars(path), expected);
+        }
+    }
+
+    #[test]
+    fn tilde_stands_for_the_whole_home_folder_name() {
+        let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(tilde_collapse(&home), "~");
+        assert_eq!(tilde_collapse(&format!("{home}{sep}f")), format!("~{sep}f"));
+        let other = format!("{home}x{sep}f");
+        assert_eq!(tilde_collapse(&other), other);
+    }
 }

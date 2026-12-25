@@ -105,3 +105,23 @@ fn display_has_var_suffix_when_var_bearing() {
     let s = format!("{}", out[0]);
     assert!(s.contains("($PATH/wenv_synth.sh)"), "got: {}", s);
 }
+
+#[test]
+fn folder_lists_utf16_files_and_hides_binaries() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("be.ps1"), [0xFE, 0xFF, 0, b'a']).unwrap();
+    fs::write(dir.path().join("bin"), [0x7F, b'E', 0, 1]).unwrap();
+    fs::write(dir.path().join("le.ps1"), [0xFF, 0xFE, b'a', 0]).unwrap();
+    for pattern in [
+        dir.path().display().to_string(),
+        format!("{}/*", dir.path().display()),
+    ] {
+        match &resolve_patterns(&[pattern])[0] {
+            ResolvedPattern::Dir { files, .. } => {
+                let names: Vec<_> = files.iter().map(|f| f.0.file_name().unwrap()).collect();
+                assert_eq!(names, ["be.ps1", "le.ps1"]);
+            }
+            other => panic!("expected Dir, got {other:?}"),
+        }
+    }
+}
