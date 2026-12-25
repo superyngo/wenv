@@ -47,10 +47,10 @@ Stack: Rust 2021; clap (CLI), ratatui/crossterm (TUI), anyhow (errors). Entry po
 from a template when missing, overridable with `-c, --config <PATH>`. Loaded by
 `Config::resolve_or_create`. Sections: `[ui]` and `[files.<shell>] paths = [...]` (Patterns).
 
-**`Resources/snippets.toml`** — mandatory bundled resource for the `a` snippet menu; never
-auto-generated. `Snippets::resolve()` searches the in-repo copy (debug builds),
-`<exe_dir>/Resources/`, then platform install locations; if none exists wenv prints the searched
-paths and exits non-zero. Format: `[[snippets.<shell>]]` with `name`, `description`, `template?`.
+**`Resources/snippets.toml`** — snippets for the `a` menu, built into the program with
+`include_str!`. `Snippets::resolve()` prefers a file from the in-repo copy (debug builds),
+`<exe_dir>/Resources/`, then platform install locations; a broken file stops the start with an error
+naming it. Format: `[[snippets.<shell>]]` with `name`, `description`, `template?`.
 
 **`cache.toml`** — next to the resolved `config.toml`; stores detected `pwsh_profile` /
 `powershell_profile` paths (`Cache::load_or_default`, `Cache::save`). Entries whose path no

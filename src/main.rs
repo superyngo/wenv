@@ -114,7 +114,7 @@ fn main() -> Result<()> {
         wenv::config::ensure_shell_files(&mut config, shell_key)?;
     }
 
-    // Snippets are a mandatory bundled resource; abort if it cannot be found.
+    // Built-in snippets unless a snippets.toml is found; abort if that file is broken.
     let snippets = match wenv::model::Snippets::resolve() {
         Ok(s) => s.for_shell(shell_key),
         Err(e) => {

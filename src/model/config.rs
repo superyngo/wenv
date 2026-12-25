@@ -30,9 +30,11 @@ pub struct Config {
     pub files: HashMap<String, FilesConfig>,
 }
 
-/// Snippet templates for the "new entry" picker. This is a mandatory bundled
-/// resource (`Resources/snippets.toml`) shipped alongside the binary; it is
-/// never auto-generated, and the app refuses to run if it cannot be found.
+/// Default snippets built into the program, used when no `snippets.toml` is found.
+const EMBEDDED_SNIPPETS: &str = include_str!("../../Resources/snippets.toml");
+
+/// Snippet templates for the "new entry" picker, from `Resources/snippets.toml`
+/// or, without one, from the copy built into the program.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Snippets {
     #[serde(default)]
@@ -138,7 +140,7 @@ impl Config {
 }
 
 impl Snippets {
-    /// Candidate locations for the bundled `snippets.toml`, in priority order.
+    /// Candidate locations for a `snippets.toml` that replaces the built-in one, in priority order.
     /// Debug builds look in the in-repo `Resources/` first so `cargo run` works
     /// without any install step. Release builds rely on the binary-relative
     /// `Resources/` (matching the release archive layout) plus the documented
@@ -191,25 +193,19 @@ impl Snippets {
         v
     }
 
-    /// Load the mandatory snippets resource. Returns an error listing every
-    /// searched location if none exist — the caller is expected to abort.
+    /// Load the first `snippets.toml` found, or the built-in snippets. A file that
+    /// exists but cannot be used is an error naming it.
     pub fn resolve() -> anyhow::Result<Self> {
-        let candidates = Self::search_paths();
-        for p in &candidates {
-            if p.exists() {
-                let content = std::fs::read_to_string(p)?;
-                return Ok(toml::from_str(&content)?);
-            }
-        }
-        let searched = candidates
-            .iter()
-            .map(|p| format!("  - {}", p.display()))
-            .collect::<Vec<_>>()
-            .join("\n");
-        anyhow::bail!(
-            "Required snippets resource 'Resources/snippets.toml' not found. Searched:\n{}",
-            searched
-        )
+        Self::load_from(&Self::search_paths())
+    }
+
+    fn load_from(candidates: &[PathBuf]) -> anyhow::Result<Self> {
+        let Some(path) = candidates.iter().find(|p| p.exists()) else {
+            return Ok(toml::from_str(EMBEDDED_SNIPPETS)?);
+        };
+        let load =
+            || -> anyhow::Result<Self> { Ok(toml::from_str(&std::fs::read_to_string(path)?)?) };
+        load().map_err(|e| anyhow::anyhow!("Cannot load snippets from {}: {e}", path.display()))
     }
 
     /// Snippets configured for the given shell, or an empty list.
@@ -227,6 +223,34 @@ mod tests {
         let config = Config::default();
         assert_eq!(config.ui.language, "en");
         assert!(config.files.is_empty());
+    }
+
+    #[test]
+    fn test_snippets_built_in_without_a_file() {
+        let snippets = Snippets::load_from(&[PathBuf::from("/nonexistent/snippets.toml")]).unwrap();
+        for shell in ["bash", "zsh", "powershell"] {
+            assert!(!snippets.for_shell(shell).is_empty(), "{shell}");
+        }
+    }
+
+    #[test]
+    fn test_snippets_file_wins_and_a_broken_one_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("snippets.toml");
+        let paths = [path.clone()];
+
+        std::fs::write(
+            &path,
+            "[[snippets.bash]]\nname = \"mine\"\ndescription = \"d\"\n",
+        )
+        .unwrap();
+        let bash = Snippets::load_from(&paths).unwrap().for_shell("bash");
+        assert_eq!(bash.len(), 1);
+        assert_eq!(bash[0].name, "mine");
+
+        std::fs::write(&path, "not toml [").unwrap();
+        let error = Snippets::load_from(&paths).unwrap_err().to_string();
+        assert!(error.contains(&path.display().to_string()), "{error}");
     }
 
     #[test]

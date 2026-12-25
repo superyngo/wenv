@@ -28,7 +28,7 @@ wenget install wenv
 ### From Cargo
 
 ```bash
-cargo install wenv
+cargo install --git https://github.com/superyngo/wenv
 ```
 
 ### From Precompiled Binaries
@@ -156,9 +156,9 @@ UI settings and the per-shell file lists live in a single fixed location:
 
 A default is created from a template the first time it's missing. The path is the same whether you run via `cargo run` or the release binary. Use `-c, --config <PATH>` to point at an alternate file (read or created there). Run `wenv config` to open the resolved file in `$EDITOR`.
 
-### Snippets — `Resources/snippets.toml` (mandatory bundled resource)
+### Snippets — `Resources/snippets.toml`
 
-Snippet templates for the TUI "new entry" (`n`) picker ship **with the binary** and are required at runtime — wenv refuses to start if they cannot be found, and never auto-generates them. Search order:
+Snippet templates for the TUI "new entry" (`a`) picker are built into the program. To use your own, put a `snippets.toml` in one of the places below; it replaces the built-in ones. wenv stops with an error if that file is broken. Search order:
 
 - **Development (`cargo run`)**: the in-repo `Resources/snippets.toml`.
 - **Release binary**, in order:
