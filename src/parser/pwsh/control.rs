@@ -12,11 +12,13 @@
 //! | `for` |
 //! | `switch` |
 //! | `try` |
+//! | `do` |
+//! | `else`, `elseif`, `catch`, `finally` at the start of a line |
 //!
 //! ## End Detection
 //!
-//! PowerShell control structures end with `}`. However, continuations like
-//! `else`, `elseif`, `catch`, `finally` don't end the structure.
+//! PowerShell control structures end with `}`. `} else {` closes one block and
+//! opens the next, so it leaves the depth unchanged.
 //!
 //! ## Usage
 //!
@@ -26,9 +28,35 @@
 //! let ends = count_control_end("} else {");  // returns 0 (continuation)
 //! ```
 
-/// Count the number of control structure openings in a line.
+use crate::parser::builders::count_braces_outside_quotes;
+
+/// Keywords that continue the block before them.
+const CONTINUATIONS: [&str; 4] = ["else", "elseif", "catch", "finally"];
+
+/// The lowercase word a line starts with.
+fn first_word(line: &str) -> String {
+    line.trim()
+        .chars()
+        .take_while(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// Check if a line continues the block before it (`else`, `elseif`, `catch`, `finally`).
+pub fn is_continuation(line: &str) -> bool {
+    CONTINUATIONS.contains(&first_word(line).as_str())
+}
+
+/// Check if a line begins with a control keyword.
+pub fn is_control_line(line: &str) -> bool {
+    is_continuation(line) || count_keywords(line.split(';').next().unwrap_or(line)) > 0
+}
+
+/// Count the control structures a line leaves open.
 ///
-/// Matches: `if`, `foreach`, `while`, `for`, `switch`, `try`
+/// Matches: `if`, `foreach`, `while`, `for`, `switch`, `try`, `do` and the
+/// continuations. A block that also closes on the line is not counted; one whose
+/// `{` is on the next line is.
 ///
 /// # Arguments
 ///
@@ -36,8 +64,34 @@
 ///
 /// # Returns
 ///
-/// Number of control structure start keywords found.
+/// Number of control structures opened and not closed on the line.
 pub fn count_control_start(line: &str) -> usize {
+    let keywords = count_keywords(line) + usize::from(is_continuation(line));
+    if keywords == 0 {
+        return 0;
+    }
+    let (open, close) = count_braces_outside_quotes(line);
+    if open == 0 && close == 0 {
+        return keywords; // `if (x)` with `{` on the next line
+    }
+    if open != close {
+        return open.saturating_sub(close);
+    }
+    // Balanced: complete, unless the braces belong to the condition: `if (F @{ a = 1 })`
+    let rest = line.rsplit('}').next().unwrap_or("").trim().to_lowercase();
+    let is_complete = rest.is_empty()
+        || rest.starts_with([';', '#'])
+        || rest.starts_with("while")
+        || rest.starts_with("until");
+    if is_complete {
+        0
+    } else {
+        keywords
+    }
+}
+
+/// Count the control keywords that start a statement in a line.
+fn count_keywords(line: &str) -> usize {
     let mut count = 0;
     let lower = line.to_lowercase();
 
@@ -70,8 +124,8 @@ pub fn count_control_start(line: &str) -> usize {
 
 /// Count the number of control structure closings in a line.
 ///
-/// In PowerShell, control structures end with `}`, but continuations
-/// like `else`, `elseif`, `catch`, `finally` don't count as endings.
+/// In PowerShell, control structures end with `}`; only closings without a
+/// matching `{` on the same line count.
 ///
 /// # Arguments
 ///
@@ -99,16 +153,9 @@ pub fn count_control_end(line: &str) -> usize {
         return 1;
     }
 
-    // Check for end patterns that don't continue (no else/catch/finally)
     if trimmed.ends_with('}') {
-        // If this is NOT a continuation keyword
-        if !lower.contains("else") && !lower.contains("catch") && !lower.contains("finally") {
-            let close_count = trimmed.matches('}').count();
-            let open_count = trimmed.matches('{').count();
-            if close_count > open_count {
-                return close_count - open_count;
-            }
-        }
+        let (open, close) = count_braces_outside_quotes(trimmed);
+        return close.saturating_sub(open);
     }
 
     0

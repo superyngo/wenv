@@ -52,7 +52,7 @@ use crate::parser::pending::{
 };
 use crate::parser::Parser;
 
-use control::{count_control_end, count_control_start};
+use control::count_control;
 use parsers::{detect_function_start, try_parse_alias, try_parse_env, try_parse_source};
 
 use crate::parser::ParseEvent;
@@ -219,10 +219,8 @@ impl Parser for BashParser {
                     }
                     BoundaryType::KeywordTracking { ref mut depth } => {
                         // Control structure
-                        let end_count = count_control_end(trimmed);
-                        let start_count = count_control_start(trimmed);
-                        *depth = (*depth).saturating_sub(end_count);
-                        *depth += start_count;
+                        let (start_count, end_count) = count_control(trimmed);
+                        *depth = (*depth + start_count).saturating_sub(end_count);
 
                         if *depth == 0 {
                             // Reset external control_depth to sync state
@@ -254,8 +252,12 @@ impl Parser for BashParser {
             // Check for control structure start/continuation
             // ------------------------------------------------------------------
             let prev_depth = control_depth;
-            control_depth = control_depth.saturating_sub(count_control_end(trimmed));
-            control_depth += count_control_start(trimmed);
+            let (start_count, end_count) = if detect_function_start(trimmed).is_some() {
+                (0, 0) // `f() { if …; then` is a function, tracked by its braces
+            } else {
+                count_control(trimmed)
+            };
+            control_depth = (control_depth + start_count).saturating_sub(end_count);
 
             if control_depth > 0 || (prev_depth > 0 && control_depth == 0) {
                 // Start control block - merge pending Comment/Code if present
@@ -291,6 +293,17 @@ impl Parser for BashParser {
                         active_block =
                             Some(PendingBlock::control(line_number, line, control_depth));
                     }
+                }
+                continue;
+            }
+
+            // A block that opened and closed on this line is plain Code
+            if start_count > 0 {
+                if let Some(flushed) = handle_code_fallback(&mut pending_entry, line, line_number) {
+                    result.add_entry(self.build_entry_from_pending(flushed));
+                }
+                if let Some(pending) = pending_entry.as_mut() {
+                    pending.comment_count = 0; // no longer a lone comment that merges down
                 }
                 continue;
             }

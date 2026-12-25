@@ -76,6 +76,10 @@ pending_entry: Option<Entry>
 | `Code` | **合併到控制塊** | pending 內容成為 block 開頭 |
 | 其他 | 輸出 pending，開始新 block | `flush + block = new(line_number)` |
 
+在同一行開始並結束的控制結構（例如 `if a; then b; fi`、`if (x) { y }`）不會開始 block，
+而是依 2.3 當作非空白 Code 處理。PowerShell 中，接在 Code 後面、以 `else`、`elseif`、`catch`、
+`finally` 開頭的行會併入該 Code。
+
 ### 2.5 控制結構結束
 
 | 動作 | 結果 |

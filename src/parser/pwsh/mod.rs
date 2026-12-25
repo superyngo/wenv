@@ -38,7 +38,7 @@ use crate::parser::pending::{
 };
 use crate::parser::Parser;
 
-use control::{count_control_end, count_control_start};
+use control::{count_control_end, count_control_start, is_continuation, is_control_line};
 use parsers::{
     detect_class_start, detect_enum_start, detect_function_start, detect_scriptblock_start,
     is_block_comment_end, is_block_comment_start, is_heredoc_end, try_parse_alias, try_parse_env,
@@ -150,8 +150,7 @@ impl Parser for PowerShellParser {
                         // Control structure
                         let end_count = count_control_end(trimmed);
                         let start_count = count_control_start(trimmed);
-                        *depth = (*depth).saturating_sub(end_count);
-                        *depth += start_count;
+                        *depth = (*depth + start_count).saturating_sub(end_count);
 
                         if *depth == 0 {
                             // Reset external control_depth to sync state
@@ -188,15 +187,22 @@ impl Parser for PowerShellParser {
             // Check for control structure start/continuation
             // ------------------------------------------------------------------
             let prev_depth = control_depth;
-            control_depth = control_depth.saturating_sub(count_control_end(trimmed));
-            control_depth += count_control_start(trimmed);
+            if detect_function_start(trimmed).is_none() {
+                control_depth = (control_depth + count_control_start(trimmed))
+                    .saturating_sub(count_control_end(trimmed));
+            }
+            // `else {` after a finished block belongs to that block's entry
+            let continues_code = is_continuation(trimmed)
+                && pending_entry
+                    .as_ref()
+                    .is_some_and(|p| p.entry_hint == Some(EntryType::Code));
 
             if control_depth > 0 || (prev_depth > 0 && control_depth == 0) {
                 // Start control block - merge pending single comment if present
                 if active_block.is_none() && prev_depth == 0 && control_depth > 0 {
                     if let Some(pending) = pending_entry.take() {
-                        if pending.can_merge_down() {
-                            // Seed block with single comment + first line
+                        if pending.can_merge_down() || continues_code {
+                            // Seed block with pending content + first line
                             let mut lines = pending.lines;
                             lines.push(line.to_string());
                             active_block = Some(PendingBlock {
@@ -222,6 +228,24 @@ impl Parser for PowerShellParser {
                         active_block =
                             Some(PendingBlock::control(line_number, line, control_depth));
                     }
+                }
+                continue;
+            }
+
+            // A block that opened and closed on this line is plain Code
+            if is_control_line(trimmed) {
+                if continues_code {
+                    if let Some(pending) = pending_entry.as_mut() {
+                        pending.add_line(line, line_number);
+                        pending.has_absorbed_blanks = false;
+                    }
+                    continue;
+                }
+                if let Some(flushed) = handle_code_fallback(&mut pending_entry, line, line_number) {
+                    result.add_entry(self.build_entry_from_pending(flushed));
+                }
+                if let Some(pending) = pending_entry.as_mut() {
+                    pending.comment_count = 0; // no longer a lone comment that merges down
                 }
                 continue;
             }

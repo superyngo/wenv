@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: ask before overwriting a file another program changed; undo after a save counts as unsaved, and undo no longer misplaces files or erases external edits; one failed save does not stop the others (audit H1, H2, H4, M3)
 - fix: no crash after removing a missing file from the config at startup; removing a file or group from the config warns about unsaved edits (audit M1, M2)
 - docs: close backlog rows B7–B12 and B15 and the data safety plan
+- fix: a control block on one line (`if …; then …; fi`, PowerShell `if (…) { … }`) no longer swallows the entries below it; keywords in comments, quotes and arguments no longer open or close a block (audit H7)
 
 ### 2026-12-23
 
