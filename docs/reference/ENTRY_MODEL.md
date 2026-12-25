@@ -45,6 +45,6 @@ Two newline conventions coexist; confusing them causes off-by-one bugs.
 ## Parsing rules
 
 - **Lenient:** unparseable lines are skipped with a warning; parsing continues.
-- **Control-structure aware:** the Bash parser tracks `if`/`while`/`for`/`case` depth and only
-  extracts top-level definitions.
+- **Control-structure aware:** the Bash parser tracks `if`/`while`/`for`/`case` and
+  `{ … }` depth and only extracts top-level definitions. A `{` that never closes is ignored.
 - **No regex backreferences:** single-, double-, and unquoted aliases use separate patterns.

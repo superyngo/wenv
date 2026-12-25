@@ -36,6 +36,7 @@
 //! |------------|-----------------|---------------|
 //! | Function | `func() {` | brace_count = 0 |
 //! | Code Block | `if`/`while`/`for`/`case` | `fi`/`done`/`esac` |
+//! | Code Block | `{` that a later line closes | brace_count = 0 |
 //! | Quotes, heredoc, `\` | [`lines::statements`] | Closed again |
 //! | Alias/Env never closed | Odd single quotes | Even single quotes |
 //! | Comment | Line starts with `#` | Non-`#` line |
@@ -168,7 +169,16 @@ impl Parser for BashParser {
         };
 
         let mut next_line = 1;
-        for statement in lines::statements(lines_to_process) {
+        let statements = lines::statements(lines_to_process);
+        // `{` minus `}` of each statement
+        let braces: Vec<i32> = statements
+            .iter()
+            .map(|statement| {
+                let (open, close) = count_braces_outside_quotes(statement.bare.trim());
+                open as i32 - close as i32
+            })
+            .collect();
+        for (index, statement) in statements.iter().enumerate() {
             let line = statement.text.as_ref();
             let line_number = next_line;
             next_line += statement.lines;
@@ -494,16 +504,15 @@ impl Parser for BashParser {
             // Check for multi-line parenthesis structure (e.g., plugins=(...))
             // ------------------------------------------------------------------
             let (open_paren, close_paren) = count_parens_outside_quotes(bare);
-            let (open_brace, close_brace) = count_braces_outside_quotes(bare);
             let boundary = if open_paren > close_paren {
                 // Start multi-line parenthesis structure
                 Some(BoundaryType::ParenthesisCounting {
                     parenthesis_count: (open_paren - close_paren) as i32,
                 })
-            } else if statement.lines > 1 && open_brace > close_brace {
-                // `test || \` with a function or `{` on the next line
+            } else if braces[index] > 0 && closes(&braces[index..]) {
+                // `{`, `test && {`, or `test || \` with a function on the next line
                 Some(BoundaryType::BraceCounting {
-                    brace_count: (open_brace - close_brace) as i32,
+                    brace_count: braces[index],
                     block_comment_depth: 0,
                 })
             } else {
@@ -574,7 +583,14 @@ impl Parser for BashParser {
     }
 }
 
-impl BashParser {}
+/// Whether the `{` left open by the first statement is closed by a later one.
+fn closes(braces: &[i32]) -> bool {
+    let mut depth = 0;
+    braces.iter().any(|change| {
+        depth += change;
+        depth == 0
+    })
+}
 
 #[cfg(test)]
 mod tests {

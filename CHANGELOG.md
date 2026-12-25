@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 2026-12-26
 
 - fix: Bash and Zsh aliases on one line with `\"` or `'\''` in their value are listed as aliases (B24)
+- fix: a top-level `{ … }` block in Bash and Zsh files is one entry; aliases and exports inside it are no longer listed one by one, as in an `if` block (B25)
 
 ### 2026-12-25
 

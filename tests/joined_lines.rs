@@ -205,3 +205,38 @@ fn one_line_aliases_with_joined_quotes() {
         one_entry(text, Code, "");
     }
 }
+
+#[test]
+fn top_level_brace_blocks_stay_whole() {
+    for text in [
+        "check && {\nalias d=1\n}",
+        "{\nalias d=1\n}",
+        "{\nf() {\nalias d=1\n}\n} always {\nexport Y=1\n}",
+        "a || { b\nalias d=1 # }\necho '}'\n} > f",
+    ] {
+        one_entry(text, Code, "");
+    }
+    one_entry("if a; then {\nalias d=1\n}\nfi", Code, "");
+    one_entry("{ a; b; }", Code, "");
+}
+
+#[test]
+fn a_brace_that_never_closes_does_not_swallow_the_rest() {
+    for line in ["{", "echo {", "check && {", "a || \\\n{"] {
+        let n = line.lines().count();
+        assert_eq!(
+            outline(&format!("{line}\n\nalias d=1\nf() {{\na\n}}\n")),
+            [
+                (
+                    Code,
+                    if n == 1 { "L1-L2" } else { "L1-L3" }.to_string(),
+                    1,
+                    n + 1
+                ),
+                (Alias, "d".to_string(), n + 2, n + 2),
+                (Function, "f".to_string(), n + 3, n + 5)
+            ],
+            "{line}"
+        );
+    }
+}
