@@ -5,8 +5,8 @@ Standard-depth audit of the whole tree at `e51dd73` (v0.22.0 + docs), a follow-u
 [2026-09-29-code-audit.md](2026-09-29-code-audit.md). Open items are tracked as rows in
 [../plan/BACKLOG.md](../plan/BACKLOG.md); this record is the evidence.
 
-**Fixed 2026-12-25:** C1, H1–H8, M1–M3 (`4035333`, `be1647a`, `c987278`, `6c36b88`, `c645c2a`, `cc2171a`), each
-repro repeated on the built program; M6 (`7447f2e`). Open: M4, M5, M7 (part), L1–L9. The text below describes the code before those fixes.
+**Fixed 2026-12-25:** C1, H1–H8, M1–M3 (`4035333`, `be1647a`, `c987278`, `6c36b88`, `c645c2a`, `cc2171a`), M4
+(`9590d44`), each repro repeated on the built program; M6 (`7447f2e`). Open: M5, M7 (part), L1–L9. The text below describes the code before those fixes.
 
 ## Executive summary
 

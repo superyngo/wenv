@@ -1,5 +1,5 @@
 # Keep the user's text: unsaved edits, comments above code, config comments
-Status: In progress (approved 2026-12-25)
+Status: Shipped (2026-12-25)
 
 Closes backlog B21, B22 and B16 (audit M4). Findings: [audit](../audit/2026-12-25-code-audit.md), [backlog](BACKLOG.md).
 

@@ -12,12 +12,9 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B3 | Add missing `LICENSE` file | `README.md` links `LICENSE`; `Cargo.toml` `license = "MIT"`; no file in repo | 2026-11-20 | Medium | S | `LICENSE` (MIT) exists at repo root; README link resolves |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
-| B16 | Keep comments in `config.toml` (audit M4) | audit M4 | 2026-12-25 | Medium | M | Comments survive adding a File |
 | B17 | Heredocs, double quotes, hyphenated function names in the Bash parser (audit M5; keywords in comments fixed with B13) | audit M5 | 2026-12-25 | Medium | M | Each sample in the audit yields the right entries |
 | B19 | Scenario tests for save, undo, reload and confirm flows (audit M7) | audit M7 | 2026-12-25 | Medium | M | Every reproduced state bug has a test through `TuiApp`. Done in `src/tui/app/safety_tests.rs` for C1, H1–H6, M2, M3; missing: the startup prompts in `src/main.rs` (M1), which need a terminal |
 | B20 | Low-severity audit items (audit L1–L9) | audit L1–L9 | 2026-12-25 | Low | M | Each fixed or declined with a reason |
-| B21 | A group file with unsaved edits, deleted by another program, drops out on reload without a warning (reproduced: glob group, then another file removed from the config) | `reload_profile` in `src/tui/app/profile_io.rs` | 2026-12-25 | Medium | S | The edits are kept, or wenv asks before dropping them |
-| B22 | A comment followed by a plain code line is merged into the alias, export or function below (`# c`, `eval x`, `alias a=1` becomes one Alias entry); one-line control blocks are not affected | `upgrade_to_code` in `src/parser/pending.rs` keeps `comment_count` at 1; [PENDING_STATE_MACHINE.md](../reference/PENDING_STATE_MACHINE.md) §4.3 expects two entries | 2026-12-25 | Medium | S | The sample parses as Code and Alias |
 | B23 | A path added to `config.toml` by another program while wenv is open is lost at wenv's next config change (by reading) | `Config::save` in `src/model/config.rs` writes the list loaded at start | 2026-12-25 | Low | M | The added path survives, or wenv says so |
 
 ## Pending verification
@@ -64,3 +61,6 @@ None.
 | B13 | One-line control blocks end on their own line (audit 2026-12-25 H7) | `c645c2a` |
 | B14 | Default snippets built in; README install command works (audit 2026-12-25 H8) | `cc2171a` |
 | B18 | CI on every push and pull request, passing on Linux, macOS and Windows (audit 2026-12-25 M6) | `7447f2e` |
+| B21 | Unsaved edits of a group file deleted by another program survive a reload | `e58cbd2` |
+| B22 | A comment joined to plain code stays apart from the entry below | `4732a99` |
+| B16 | Config changes keep comments and layout in `config.toml` (audit 2026-12-25 M4) | `9590d44` |
