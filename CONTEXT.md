@@ -2,7 +2,7 @@
 
 Documentation entry point for wenv. Start with the [glossary](docs/reference/glossary.md).
 
-Guide: repo-guides 5.2.0
+Guide: repo-guides 5.4.0
 Profile: dev
 VCS: git
 
