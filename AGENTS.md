@@ -1,7 +1,7 @@
-<!-- repo-guides template instructions v8 @5.4.0 -->
+<!-- repo-guides template instructions v9 @5.6.1 -->
 # AGENTS — wenv
 
-Start at [CONTEXT.md](CONTEXT.md). Guide: repo-guides 5.4.0, Profile: dev.
+Start at [CONTEXT.md](CONTEXT.md). Guide: repo-guides 5.6.1, Profile: dev.
 Follow the conduct of that profile (`repo-guides` skill, references/profiles/dev.md).
 User-level instructions win a contradiction with this file, except for `conduct.no-destroy`,
 `conduct.no-secrets`, `conduct.backup-outside-git`, and `ops.remote-gate`: there the stricter applies.
@@ -23,6 +23,7 @@ User-level instructions win a contradiction with this file, except for `conduct.
 
 ## This repo
 
+- Host or cross-repo facts this repo lacks: `~/.config/repo-guides/index.md`, if it exists (`docs.host-index`).
 - **wenv** — Rust CLI/TUI for shell config files. Stack and module map: [docs/reference/ARCHITECTURE.md](docs/reference/ARCHITECTURE.md).
 - Build, lint and test commands, code style and testing conventions: [docs/reference/development.md](docs/reference/development.md); code follows the conventions there.
 - After changes, `cargo clippy -- -D warnings`, `cargo fmt -- --check` and `cargo test` must pass ([docs/reference/development.md](docs/reference/development.md)).
