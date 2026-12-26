@@ -1,8 +1,6 @@
-//! Shell type detection and configuration paths
+//! Shell type detection
 
 use std::env;
-use std::path::PathBuf;
-use std::process::Command;
 
 /// Supported shell types
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,66 +50,6 @@ impl ShellType {
 
         #[cfg(not(any(unix, windows)))]
         None
-    }
-
-    /// Get the default configuration file path for this shell
-    pub fn default_config_path(&self) -> PathBuf {
-        match self {
-            ShellType::Bash => dirs::home_dir()
-                .unwrap_or_else(|| PathBuf::from("~"))
-                .join(".bashrc"),
-            ShellType::Zsh => dirs::home_dir()
-                .unwrap_or_else(|| PathBuf::from("~"))
-                .join(".zshrc"),
-            ShellType::PowerShell => {
-                // Prioritize $PROFILE environment variable (only available in PowerShell sessions)
-                if let Ok(profile_path) = env::var("PROFILE") {
-                    return PathBuf::from(profile_path);
-                }
-
-                // Query the shell directly (cache functionality temporarily removed)
-                let query_shell = |cmd: &str| -> Option<PathBuf> {
-                    Command::new(cmd)
-                        .args(["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $PROFILE"])
-                        .output()
-                        .ok()
-                        .and_then(|output| {
-                            if output.status.success() {
-                                let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                                if !s.is_empty() {
-                                    return Some(PathBuf::from(s));
-                                }
-                            }
-                            None
-                        })
-                };
-
-                // Try pwsh (PowerShell Core) first, then powershell (Windows PowerShell)
-                if let Some(path) = query_shell("pwsh").or_else(|| query_shell("powershell")) {
-                    return path;
-                }
-
-                // Fallback to standard paths
-                #[cfg(windows)]
-                {
-                    dirs::document_dir()
-                        .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from("~")))
-                        .join("PowerShell")
-                        .join("Microsoft.PowerShell_profile.ps1")
-                }
-                #[cfg(not(windows))]
-                {
-                    dirs::config_dir()
-                        .unwrap_or_else(|| {
-                            dirs::home_dir()
-                                .unwrap_or_else(|| PathBuf::from("~"))
-                                .join(".config")
-                        })
-                        .join("powershell")
-                        .join("Microsoft.PowerShell_profile.ps1")
-                }
-            }
-        }
     }
 
     /// Get shell name as string
@@ -172,14 +110,5 @@ mod tests {
             "powershell".parse::<ShellType>().unwrap(),
             ShellType::PowerShell
         );
-    }
-
-    #[test]
-    fn test_default_config_path() {
-        let bash_path = ShellType::Bash.default_config_path();
-        assert!(bash_path.to_string_lossy().contains(".bashrc"));
-
-        let zsh_path = ShellType::Zsh.default_config_path();
-        assert!(zsh_path.to_string_lossy().contains(".zshrc"));
     }
 }

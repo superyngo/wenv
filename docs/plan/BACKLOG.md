@@ -11,7 +11,7 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B2 | Verify `PARSER_FLOW.md` against current parsers | `docs/reference/PARSER_FLOW.md`; `src/parser/pending.rs` `PendingBlock`, `BoundaryType` | 2026-11-20 (symbols exist; claims unchecked) | Low | S | Claims checked; doc covers PowerShell as well as Bash |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
-| B27 | `ShellType::default_config_path` is used only by its own test | `src/model/shell.rs`; found while closing audit L4 | 2026-12-26 | Low | S | Removed, or used |
+| B31 | Parser code that only its own tests use | `QuotedValueBuilder`, the methods of `CommentBlockBuilder` other than `is_standalone_comment`, `Entry::merge_trailing`, `PendingBlock::{multiline_alias, multiline_env, update_brace_count, update_parenthesis_count, add_quotes, update_keyword_depth}`; found while checking the parser docs (B1, B2) | 2026-12-26 | Low | S | Removed, or used |
 | B28 | CI does not run on macOS: `macos-latest` is paused because GitHub had no free runners | `.github/workflows/ci.yml`; run 51862148324, macOS cancelled before any step on every attempt | 2026-12-26 | Medium | S | `macos-latest` is back in the matrix and passes; until then run the checks on a Mac before pushing |
 
 ## Pending verification
@@ -70,4 +70,5 @@ None.
 | B26 | Groups stay open after a file move, a cancelled move and a search; a failed config save reports only the failure | `b5ca69d` |
 | B29 | During a search, moving a file steps from one file or group to the next | `79ce4b8` |
 | B30 | While a file is moved, the target stays on screen and follows Home and End | `114e687` |
-| B3 | `LICENSE` file at the repo root | commit "docs: add the MIT license file" |
+| B3 | `LICENSE` file at the repo root | `f98e06e` |
+| B27 | Unused `ShellType::default_config_path` removed | commit "refactor: remove the unused default_config_path" |
