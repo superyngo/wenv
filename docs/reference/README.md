@@ -1,6 +1,7 @@
 # Reference
 
-Current behavior only. Superseded designs move to `../spec/`. No document here is machine-checked yet.
+Current behavior only. Superseded designs move to `../spec/`. No document here is machine-checked yet; the rule that
+saving leaves unedited text unchanged is tested in `tests/roundtrip_tests.rs`.
 
 | File | Summary |
 |---|---|

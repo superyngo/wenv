@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: check PARSER_FLOW.md against the parsers and add PowerShell; ENTRY_MODEL.md no longer says that unknown lines are skipped or that blank lines above an entry join it (B2)
 - fix: a multi-line `name=( … )` in Bash, such as `plugins=(`, is named after all its lines; blank lines and code after `)` were left out of the name (B32)
 - refactor: remove parser code that only its own tests used: `QuotedValueBuilder`, `CommentBlockBuilder` (now the function `is_standalone_comment`), `Entry::merge_trailing`, unused `PendingBlock` methods and `BoundaryType::Complete` (B31)
+- test: `tests/roundtrip_tests.rs` covers every input of the round-trip audit probe; the audit report names the test instead of a scratch folder (B4)
 
 ### 2026-12-25
 

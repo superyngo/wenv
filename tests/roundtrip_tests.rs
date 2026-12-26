@@ -30,6 +30,7 @@ const COMMON: &[&[u8]] = &[
     b"export FOO=\"\n",
     b"export FOO=\"\nline2\"\n",
     b"source '\n",
+    b"alias a='b'\nexport X=\"abc\n",
 ];
 
 const BASH: &[&[u8]] = &[
@@ -39,6 +40,7 @@ const BASH: &[&[u8]] = &[
     b"foo() {\n  echo }\n}\n}\nalias a='b'\n",
     b"alias x='\necho hi'\n",
     b"plugins=(\n  git\n",
+    b"plugins=(\n  git\n)\n\nalias a='b'\n",
 ];
 
 const PWSH: &[&[u8]] = &[
@@ -47,6 +49,7 @@ const PWSH: &[&[u8]] = &[
     b"# c\r\nfunction f {\r\n  1\r\n}\r\n",
     b"$env:X = \"\n",
     b"    Set-Alias a b\n",
+    b"Set-Alias a b\r\n$env:X = \"1\"\r\n",
     b"\xFF\xFES\x00e\x00t\x00-\x00A\x00l\x00i\x00a\x00s\x00 \x00a\x00 \x00b\x00\n\x00",
 ];
 

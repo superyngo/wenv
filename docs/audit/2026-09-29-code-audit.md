@@ -25,8 +25,8 @@ are as of that commit; symbols are the durable reference. Open items are tracked
 - Three read-only scouts (TUI, parser/formatter, I/O/CLI/CI), every Critical/High claim then
   re-verified by the auditor by reading code or by reproduction.
 - Parser claims reproduced with a probe crate that calls `wenv::get_parser(..).parse()` and joins
-  entries exactly as `operations::save_dirty_files` does (value + `\n`). Probe lives in the
-  gitignored `docs/tmp/claude-scratch/audit-probe/` (not landed).
+  entries exactly as `operations::save_dirty_files` does (value + `\n`). The probe
+  inputs are now test cases in `tests/roundtrip_tests.rs`.
 
 Probe output (abridged; `in` = original file, `out` = what save would write):
 
