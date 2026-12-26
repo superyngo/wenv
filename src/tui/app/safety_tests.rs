@@ -839,18 +839,34 @@ fn file_moved_during_a_search_keeps_the_results_and_open_states() {
     };
     let found = results(&app);
     assert_eq!(found.len(), 2, "{found:?}");
-    // Its entry stands between its header and the next file
-    go_to_header(&mut app, &a);
-    app.handle_action(Action::StartMove).unwrap();
-    app.handle_action(Action::NavigateDown).unwrap();
-    app.handle_action(Action::NavigateDown).unwrap();
-    app.handle_action(Action::Confirm).unwrap();
+    move_file_down(&mut app, &a);
     assert_ne!(app.profile.files[0].path, a);
     let mut moved = results(&app);
     moved.sort();
     assert_eq!(moved, found);
     app.handle_action(Action::Cancel).unwrap();
     assert_eq!(open_states(&app), before);
+}
+
+#[test]
+fn file_move_during_a_search_steps_from_header_to_header() {
+    let h = Home::new();
+    let (mut app, a) = app_with_open_group(&h);
+    search_for(&mut app, "alias");
+    let found = app.visible_items.clone();
+    assert!(found.iter().any(|it| matches!(it, ListItem::Entry(..))));
+
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::StartMove).unwrap();
+    assert_eq!(app.visible_items.len(), app.profile.tree.len());
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(app.visible_items, found, "cancelled");
+
+    // One step down is the group, not the entry of a
+    move_file_down(&mut app, &a);
+    assert!(matches!(app.profile.tree[0], TreeNode::Dir(_)));
+    assert!(matches!(app.profile.tree[1], TreeNode::File(fi) if app.profile.files[fi].path == a));
+    assert_eq!(app.visible_items.len(), found.len(), "moved");
 }
 
 #[test]

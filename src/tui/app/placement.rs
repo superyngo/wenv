@@ -486,6 +486,9 @@ impl TuiApp {
             }
             let saved_expanded = crate::tui::state::ExpandedSnapshot::take(&self.profile);
             self.profile.toggle_all(false);
+            // In this mode the list stays closed, also during a search
+            self.previous_mode = Some(self.mode.clone());
+            self.mode = AppMode::MovingFile;
             self.rebuild_list();
             // Find cursor for the file header after collapse
             let cursor_pos = self
@@ -500,8 +503,6 @@ impl TuiApp {
                 insertion_cursor: cursor_pos,
                 saved_expanded,
             });
-            self.previous_mode = Some(self.mode.clone());
-            self.mode = AppMode::MovingFile;
             self.message = Some(self.messages.get("msg_file_move_hint").into());
             return;
         }

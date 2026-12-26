@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: open groups stay open after moving a file, cancelling the move or leaving a search (B26)
 - fix: moving a file during a search keeps the matching entries in the list (B26)
 - fix: when the config cannot be saved, moving a file reports only the failure, no longer "File moved" (B26)
+- fix: moving a file (`m`) during a search steps from one file or group to the next, no longer onto entries (B29)
 
 ### 2026-12-25
 

@@ -14,7 +14,7 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
 | B27 | `ShellType::default_config_path` is used only by its own test | `src/model/shell.rs`; found while closing audit L4 | 2026-12-26 | Low | S | Removed, or used |
 | B28 | CI does not run on macOS: `macos-latest` is paused because GitHub had no free runners | `.github/workflows/ci.yml`; run 51862148324, macOS cancelled before any step on every attempt | 2026-12-26 | Medium | S | `macos-latest` is back in the matrix and passes; until then run the checks on a Mac before pushing |
-| B29 | While a search is active, moving a file (`m`) one step down stops on an entry, and Enter there says "No change" | `rebuild_list` (`src/tui/app/mod.rs`) opens the matching files again, so entries take up rows between the file headers; `execute_file_move` accepts only headers. Seen in the scenario test for B26 | 2026-12-26 | Low | S | The move steps from one file or group to the next during a search |
+| B30 | While moving a file (`m`), Home and End do not move the target, and the list does not scroll after a target that leaves the screen | `action_home`/`action_end` (`src/tui/app/navigation.rs`) handle `Moving` but not `MovingFile`, so they move the hidden cursor; the up, down and page actions change only `insertion_cursor`, while scrolling follows `cursor`. From reading the code, not reproduced | 2026-12-26 | Low | S | Home and End pick the first and last row, and the target stays on screen |
 
 ## Pending verification
 
@@ -69,4 +69,5 @@ None.
 | B25 | A top-level `{ … }` block is one entry | `3635b96` |
 | B19 | Scenario tests for every reproduced state bug, including the startup prompts (audit 2026-12-25 M7) | `4035333`, `c987278`, `5ac2733` |
 | B20 | Low-severity audit items (audit 2026-12-25 L1–L4, L6–L9); L5 declined: it changes no behaviour and puts the parsers at risk, revisit when a bug has to be fixed in both again | `392d36e`, `6a78139`, `6e62dac`, `d27f696` |
-| B26 | Groups stay open after a file move, a cancelled move and a search; a failed config save reports only the failure | commit "fix: keep groups open after a move or a search" |
+| B26 | Groups stay open after a file move, a cancelled move and a search; a failed config save reports only the failure | `b5ca69d` |
+| B29 | During a search, moving a file steps from one file or group to the next | commit "fix: step between files when moving during a search" |

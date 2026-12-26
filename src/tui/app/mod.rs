@@ -495,14 +495,17 @@ impl TuiApp {
             if !search.query.is_empty() {
                 let matched_files = search.matched_file_indices();
                 let matched_entries = search.matched_entry_indices();
-                // Expand files that have matches, collapse others
-                for (i, file) in self.profile.files.iter_mut().enumerate() {
-                    file.expanded = matched_files.contains(&i);
-                }
-                // Expand DirGroups that contain any matched file
-                for n in &mut self.profile.tree {
-                    if let crate::model::profile::TreeNode::Dir(g) = n {
-                        g.expanded = g.file_indices.iter().any(|fi| matched_files.contains(fi));
+                // A file move needs only the headers
+                if self.mode != AppMode::MovingFile {
+                    // Expand files that have matches, collapse others
+                    for (i, file) in self.profile.files.iter_mut().enumerate() {
+                        file.expanded = matched_files.contains(&i);
+                    }
+                    // Expand DirGroups that contain any matched file
+                    for n in &mut self.profile.tree {
+                        if let crate::model::profile::TreeNode::Dir(g) = n {
+                            g.expanded = g.file_indices.iter().any(|fi| matched_files.contains(fi));
+                        }
                     }
                 }
                 self.visible_items = self
