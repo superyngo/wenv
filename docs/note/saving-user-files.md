@@ -12,7 +12,7 @@ clears the history (`c987278`).
 
 Both were reproduced on the built program on macOS.
 
-- Sent (2026-12-26) → wens-dev-principles: extend `files.save-contract` with undo after a save and after an outside change
+- Absorbed (2026-12-26): wens-dev-principles 2.6.0 `files.unsaved-from-disk`
 
 ### 2. A program does not keep its backup beside the original
 
@@ -23,7 +23,7 @@ the owner can open, because they can hold secrets (`be1647a`).
 
 Reproduced with bash on macOS. The path for Windows drives was not tried on a real Windows machine.
 
-- Sent (2026-12-26) → wens-dev-principles: extend `files.save-contract` with where a program keeps backups
+- Absorbed (2026-12-26): wens-dev-principles 2.6.0 `files.backup-elsewhere`
 
 ## Cases
 

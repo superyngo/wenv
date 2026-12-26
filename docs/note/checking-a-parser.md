@@ -15,7 +15,7 @@ way (B24, B25). Such a snapshot alone cannot show errors the old parser already 
 
 A piece that passes can still be wrong, for example one that is too large. PowerShell was not checked this way.
 
-- Sent (2026-12-26) → wens-dev-principles: extend `debug.snapshot-before-rule-change` with checking each piece by the format's own checker
+- Absorbed (2026-12-26): wens-dev-principles 2.6.0 `debug.snapshot-before-rule-change`
 
 ## Cases
 
