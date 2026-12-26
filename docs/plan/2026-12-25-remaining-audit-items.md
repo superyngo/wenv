@@ -1,5 +1,8 @@
 # The remaining audit items: aliases, `{ … }` blocks, paths, prompts, cleanup
-Status: In progress (approved 2026-12-26)
+Status: Shipped (2026-12-26)
+
+CI passed on Linux and Windows at `d27f696`; the macOS job never started (no free runner), so macOS was checked by
+running the tests on a Mac (backlog B28).
 
 Closes backlog B24, B25, B19 (rest of audit M7) and B20 (audit L1–L9). Findings:
 [audit](../audit/2026-12-25-code-audit.md), [backlog](BACKLOG.md). B24, B25, L7 and L9 were reproduced on 2026-12-25

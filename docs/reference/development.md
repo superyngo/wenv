@@ -68,7 +68,7 @@ Use multi-path imports for the same module (`use a::{X, Y, Z}`). Avoid wildcard 
 - Module directories use `mod.rs` exclusively (no `foo.rs` + `foo/` pattern).
 
 ### Error Handling
-- `anyhow::Result<T>` + `?` operator everywhere. `thiserror` is declared but unused.
+- `anyhow::Result<T>` + `?` operator everywhere.
 - `anyhow::anyhow!()` for error messages, `anyhow::bail!()` for early returns with errors.
 - `eprintln!()` for non-fatal user-facing warnings.
 

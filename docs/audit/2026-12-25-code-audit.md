@@ -1,5 +1,5 @@
 # Code audit — save/undo/reload safety, parser accuracy, install, CI
-Status: In progress
+Status: Resolved (2026-12-26)
 
 Standard-depth audit of the whole tree at `e51dd73` (v0.22.0 + docs), a follow-up to
 [2026-09-29-code-audit.md](2026-09-29-code-audit.md). Open items are tracked as rows in
@@ -7,7 +7,10 @@ Standard-depth audit of the whole tree at `e51dd73` (v0.22.0 + docs), a follow-u
 
 **Fixed 2026-12-25:** C1, H1–H8, M1–M3 (`4035333`, `be1647a`, `c987278`, `6c36b88`, `c645c2a`, `cc2171a`), M4
 (`9590d44`), each repro repeated on the built program; M6 (`7447f2e`); M5
-(`3402fa7`, `5066f30`). Open: M7 (part), L1–L9. The text below describes the code before those fixes.
+(`3402fa7`, `5066f30`). **Fixed 2026-12-26:** M7 (`5ac2733`), L1 and L2 (`d27f696`), L3, L7 and L9 (`392d36e`), L4
+(`6e62dac`), L8 (`6a78139`), L6 (docs). **Declined:** L5, because it changes no behaviour and puts the parsers at risk;
+revisit when a bug has to be fixed in both again. Checked by CI on Linux and Windows at `d27f696`; the macOS CI job
+never started (no free runner), so macOS was checked by running the tests on a Mac (B28). The text below describes the code before those fixes.
 
 ## Executive summary
 

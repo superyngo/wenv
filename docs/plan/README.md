@@ -7,7 +7,6 @@ The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while w
 ## In progress
 
 - [BACKLOG.md](BACKLOG.md) — `In progress`
-- [2026-12-25-remaining-audit-items.md](2026-12-25-remaining-audit-items.md) — `In progress`
 
 ## Landed
 
@@ -23,3 +22,4 @@ The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while w
 | [2026-12-25-accuracy-and-first-run.md](2026-12-25-accuracy-and-first-run.md) | One-line blocks, built-in snippets, CI | Shipped (2026-12-25) |
 | [2026-12-25-keep-user-text.md](2026-12-25-keep-user-text.md) | Unsaved edits, comments above code, config comments | Shipped (2026-12-25) |
 | [2026-12-25-joined-lines-and-shared-config.md](2026-12-25-joined-lines-and-shared-config.md) | Heredocs, multi-line quotes, function names, shared config | Shipped (2026-12-25) |
+| [2026-12-25-remaining-audit-items.md](2026-12-25-remaining-audit-items.md) | Aliases, `{ … }` blocks, paths, groups, prompts, cleanup | Shipped (2026-12-26) |

@@ -58,7 +58,7 @@ wenv --source
 # Force specific shell type
 wenv --shell bash
 wenv --shell zsh  
-wenv --shell powershell
+wenv --shell pwsh
 
 # Open configuration file in editor
 wenv config
@@ -136,8 +136,7 @@ cargo fmt                # Format code
 ```bash
 cargo test               # All tests
 cargo test --lib         # Library tests only
-cargo test --test integration # Integration tests
-cargo test tui_logic_tests # TUI operations tests
+cargo test --test tui_logic_tests # One file in tests/, here the TUI operations
 ```
 
 Developer documentation starts at [CONTEXT.md](CONTEXT.md).

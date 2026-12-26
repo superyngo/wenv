@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - perf: PowerShell is started once per run to resolve `$PROFILE`, not for every lookup (audit L4)
 - chore: update `trash`, `rustix` and `pin-project-lite`; `cargo audit` reports no warnings and `chrono` is gone (audit L1)
 - ci: the release job passes the tag to its script through the environment instead of pasting it into the script (audit L2)
+- docs: correct the `--shell` and test commands in the README, `thiserror` in development.md and the scratch folder in CONTEXT.md (audit L6)
+- docs: close backlog rows B19, B20, B24 and B25, the plan for the remaining audit items and the 2026-12-25 audit; decline audit L5; add B27
+- ci: pause the macOS job, because GitHub had no free runners (B28)
 
 ### 2026-12-25
 
