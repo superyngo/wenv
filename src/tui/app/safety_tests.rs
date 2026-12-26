@@ -870,6 +870,50 @@ fn file_move_during_a_search_steps_from_header_to_header() {
 }
 
 #[test]
+fn file_move_target_stays_on_screen_and_follows_home_and_end() {
+    let h = Home::new();
+    let files: Vec<PathBuf> = (0..20)
+        .map(|i| h.file(&format!("f{i:02}"), "alias a=1\n"))
+        .collect();
+    let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+    let mut app = h.app(&paths);
+    app.list_visible_height = 5;
+    fn press(app: &mut TuiApp, action: fn() -> Action, times: usize, expected: usize) {
+        for _ in 0..times {
+            app.handle_action(action()).unwrap();
+        }
+        let at = app.file_move_state.as_ref().unwrap().insertion_cursor;
+        assert_eq!(at, expected);
+        // Title, column header, separator, five rows and the status line
+        let backend = ratatui::backend::TestBackend::new(200, 9);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal.draw(|f| crate::tui::ui::draw(f, app)).unwrap();
+        let screen = terminal.backend().to_string();
+        assert!(screen.contains(&format!("/f{at:02} [")), "{at}:\n{screen}");
+        // The file being moved stays marked
+        assert_eq!(app.visible_items[app.cursor], ListItem::FileHeader(3));
+    }
+    go_to_header(&mut app, &files[3]);
+    app.handle_action(Action::StartMove).unwrap();
+    press(&mut app, || Action::NavigateDown, 9, 12);
+    press(&mut app, || Action::NavigateUp, 9, 3);
+    press(&mut app, || Action::PageDown, 4, 11);
+    press(&mut app, || Action::PageUp, 4, 3);
+    press(&mut app, || Action::Home, 1, 0);
+    press(&mut app, || Action::End, 1, 19);
+    press(&mut app, || Action::NavigateUp, 16, 3);
+    // Dropped where it was: back on the file, with the entries shown again
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(app.visible_items[app.cursor], ListItem::FileHeader(3));
+    assert!((app.scroll_offset..app.scroll_offset + 5).contains(&app.cursor));
+
+    app.handle_action(Action::StartMove).unwrap();
+    press(&mut app, || Action::End, 1, 19);
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(app.profile.files[19].path, files[3]);
+}
+
+#[test]
 fn failed_config_save_reports_no_move() {
     let h = Home::new();
     let (mut app, a) = app_with_open_group(&h);

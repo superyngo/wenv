@@ -576,7 +576,7 @@ fn draw_list(f: &mut Frame, area: Rect, app: &TuiApp) {
     let list = List::new(items).block(Block::default().borders(Borders::NONE));
 
     let mut list_state = ratatui::widgets::ListState::default();
-    list_state.select(Some(app.cursor));
+    list_state.select(Some(app.followed_row()));
     *list_state.offset_mut() = app.scroll_offset;
 
     f.render_stateful_widget(list, list_area, &mut list_state);

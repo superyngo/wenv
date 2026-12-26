@@ -39,14 +39,32 @@ impl TuiApp {
         }
     }
 
-    /// Enforce: scroll_offset <= cursor < scroll_offset + list_visible_height
+    /// The row the list scrolls with: the cursor, or the target while a file is moved.
+    pub fn followed_row(&self) -> usize {
+        self.file_move_state
+            .as_ref()
+            .map_or(self.cursor, |fms| fms.insertion_cursor)
+    }
+
+    /// Keep the followed row on screen:
+    /// scroll_offset <= row < scroll_offset + list_visible_height
     pub fn clamp_scroll_offset(&mut self) {
         let h = self.list_visible_height;
-        if self.cursor < self.scroll_offset {
-            self.scroll_offset = self.cursor;
-        } else if h > 0 && self.cursor >= self.scroll_offset + h {
-            self.scroll_offset = self.cursor - h + 1;
+        let row = self.followed_row();
+        if row < self.scroll_offset {
+            self.scroll_offset = row;
+        } else if h > 0 && row >= self.scroll_offset + h {
+            self.scroll_offset = row - h + 1;
         }
+    }
+
+    /// Put the target of a file move on `row`, or on the last row if there are fewer.
+    fn set_file_move_target(&mut self, row: usize) {
+        let max_idx = self.visible_items.len().saturating_sub(1);
+        if let Some(fms) = &mut self.file_move_state {
+            fms.insertion_cursor = row.min(max_idx);
+        }
+        self.clamp_scroll_offset();
     }
 
     /// Base directory a new file should be created in for a directory group.
@@ -119,11 +137,7 @@ impl TuiApp {
 
     pub(super) fn action_navigate_up(&mut self) {
         if self.mode == AppMode::MovingFile {
-            if let Some(fms) = &mut self.file_move_state {
-                if fms.insertion_cursor > 0 {
-                    fms.insertion_cursor -= 1;
-                }
-            }
+            self.set_file_move_target(self.followed_row().saturating_sub(1));
         } else if self.mode == AppMode::Moving {
             self.move_cursor_up();
             self.sync_move_target_cursor();
@@ -136,12 +150,7 @@ impl TuiApp {
 
     pub(super) fn action_navigate_down(&mut self) {
         if self.mode == AppMode::MovingFile {
-            if let Some(fms) = &mut self.file_move_state {
-                let max_idx = self.visible_items.len().saturating_sub(1);
-                if fms.insertion_cursor < max_idx {
-                    fms.insertion_cursor += 1;
-                }
-            }
+            self.set_file_move_target(self.followed_row() + 1);
         } else if self.mode == AppMode::Moving {
             self.move_cursor_down();
             self.sync_move_target_cursor();
@@ -155,9 +164,7 @@ impl TuiApp {
     pub(super) fn action_page_up(&mut self) {
         let half = (self.list_visible_height / 2).max(1);
         if self.mode == AppMode::MovingFile {
-            if let Some(fms) = &mut self.file_move_state {
-                fms.insertion_cursor = fms.insertion_cursor.saturating_sub(half);
-            }
+            self.set_file_move_target(self.followed_row().saturating_sub(half));
         } else if self.mode == AppMode::Moving {
             if let Some(ms) = &mut self.move_state {
                 let target = ms.insertion_cursor.saturating_sub(half);
@@ -176,9 +183,7 @@ impl TuiApp {
         let half = (self.list_visible_height / 2).max(1);
         let max_idx = self.visible_items.len().saturating_sub(1);
         if self.mode == AppMode::MovingFile {
-            if let Some(fms) = &mut self.file_move_state {
-                fms.insertion_cursor = (fms.insertion_cursor + half).min(max_idx);
-            }
+            self.set_file_move_target(self.followed_row() + half);
         } else if self.mode == AppMode::Moving {
             if let Some(ms) = &mut self.move_state {
                 ms.insertion_cursor = (ms.insertion_cursor + half).min(max_idx);
@@ -193,7 +198,9 @@ impl TuiApp {
     }
 
     pub(super) fn action_home(&mut self) {
-        if self.mode == AppMode::Moving {
+        if self.mode == AppMode::MovingFile {
+            self.set_file_move_target(0);
+        } else if self.mode == AppMode::Moving {
             if let Some(ms) = &mut self.move_state {
                 ms.insertion_cursor = 0;
             }
@@ -207,7 +214,9 @@ impl TuiApp {
     }
 
     pub(super) fn action_end(&mut self) {
-        if self.mode == AppMode::Moving {
+        if self.mode == AppMode::MovingFile {
+            self.set_file_move_target(usize::MAX);
+        } else if self.mode == AppMode::Moving {
             let max_idx = self.visible_items.len().saturating_sub(1);
             if let Some(ms) = &mut self.move_state {
                 ms.insertion_cursor = max_idx;

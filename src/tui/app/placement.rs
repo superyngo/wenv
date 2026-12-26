@@ -220,18 +220,8 @@ impl TuiApp {
             let Some(tgt_pat) = target else {
                 // No change — just restore expanded states
                 fms.saved_expanded.restore(&mut self.profile);
-                let return_mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
-                let in_filter = matches!(return_mode, AppMode::FilterInput | AppMode::FilterActive);
-                self.mode = if in_filter {
-                    AppMode::FilterActive
-                } else {
-                    AppMode::Normal
-                };
-                if in_filter {
-                    self.update_filter();
-                } else {
-                    self.rebuild_list();
-                }
+                self.exit_file_move_mode();
+                self.cursor_to_file(fms.original_fi);
                 self.message = Some(self.messages.get("msg_no_change").into());
                 return;
             };
@@ -248,6 +238,7 @@ impl TuiApp {
             if let Some(msg) = abort_msg {
                 fms.saved_expanded.restore(&mut self.profile);
                 self.exit_file_move_mode();
+                self.cursor_to_file(fms.original_fi);
                 self.message = Some(msg.into());
                 return;
             }
