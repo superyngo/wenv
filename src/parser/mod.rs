@@ -9,30 +9,27 @@
 //! ├── mod.rs              - This file: Parser trait + factory function
 //! ├── bash/               - Bash shell parser
 //! │   ├── mod.rs          - BashParser struct + Parser impl
+//! │   ├── lines.rs        - Joins the lines of one statement
 //! │   ├── patterns.rs     - Regex patterns (ALIAS_*, FUNC_*, etc.)
 //! │   ├── control.rs      - Control structure detection (if/fi, etc.)
 //! │   └── parsers.rs      - Individual parse methods
-//! ├── pwsh/               - PowerShell parser (same structure)
+//! ├── pending.rs          - PendingBlock: collects and merges lines
+//! ├── pwsh/               - PowerShell parser
 //! │   ├── mod.rs
 //! │   ├── patterns.rs
 //! │   ├── control.rs
 //! │   └── parsers.rs
 //! └── builders/           - Multi-line entry builders
 //!     ├── mod.rs          - Exports + utility functions
-//!     ├── function.rs     - FunctionBuilder (brace counting)
-//!     ├── code_block.rs   - CodeBlockBuilder (control structures)
 //!     ├── quoted.rs       - QuotedValueBuilder (multi-line quoted values)
 //!     └── comment.rs      - CommentBlockBuilder (adjacent comments)
 //! ```
 //!
 //! ## Quick Reference
 //!
-//! | Builder | Entry Types | Start Detection | End Detection |
-//! |---------|-------------|-----------------|---------------|
-//! | [`builders::FunctionBuilder`] | Function | `func() {` | brace_count = 0 |
-//! | [`builders::CodeBlockBuilder`] | Code | `if`/`while`/`for` | `fi`/`done`/`esac` |
-//! | [`builders::QuotedValueBuilder`] | Alias, EnvVar | Odd single quotes | Even quotes |
-//! | [`builders::CommentBlockBuilder`] | Comment | `#` line | Non-`#` line |
+//! Both parsers collect multi-line entries in a [`pending::PendingBlock`]; its
+//! [`BoundaryType`] says how the block ends. See `docs/reference/PARSER_FLOW.md` for the
+//! boundaries and `docs/reference/PENDING_STATE_MACHINE.md` for how lines merge.
 //!
 //! ## Usage
 //!

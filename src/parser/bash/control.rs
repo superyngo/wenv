@@ -25,7 +25,8 @@
 //! The parser uses these functions to track nesting depth:
 //! - Openings are added before closings are subtracted, so a block that opens and
 //!   closes on one line leaves the depth unchanged
-//! - Lines inside control structures are collected into `CodeBlockBuilder`
+//! - Lines inside control structures are collected into a
+//!   [`PendingBlock`](crate::parser::pending::PendingBlock)
 
 const START_KEYWORDS: [&str; 6] = ["if", "while", "until", "for", "case", "select"];
 const END_KEYWORDS: [&str; 3] = ["fi", "done", "esac"];

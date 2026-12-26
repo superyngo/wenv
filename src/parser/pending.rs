@@ -17,9 +17,11 @@
 //! |------|-------------|----------|
 //! | `Complete` | Single-line, already done | `alias x='y'` |
 //! | `BraceCounting` | Track `{` and `}` | `function() { ... }` |
-//! | `QuoteCounting` | Track odd/even quotes | Multi-line aliases |
+//! | `ParenthesisCounting` | Track `(` and `)` | `plugins=( ... )` |
+//! | `QuoteCounting` | Track odd/even quotes; marks a PowerShell here-string | Single quote that never closes |
 //! | `KeywordTracking` | Track control keywords | `if`/`fi`, `while`/`done` |
-//! | `AdjacentMerging` | Merge consecutive lines | Comments, blank lines |
+//! | `AdjacentMerging` | Merge consecutive lines | Comments, blank lines, code |
+//! | `BlockComment` | Wait for `#>` | `<# ... #>` |
 
 use crate::model::{Entry, EntryType, ParseResult};
 

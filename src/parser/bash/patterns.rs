@@ -35,7 +35,7 @@ lazy_static! {
     /// - Group 2: alias value (content between single quotes)
     ///
     /// Note: This only matches complete single-line aliases.
-    /// Multi-line aliases are handled by `QuotedValueBuilder`.
+    /// Multi-line aliases are joined by `lines.rs` before they get here.
     /// Supports alias options like `-g`, `-a`, etc.
     pub static ref ALIAS_SINGLE_RE: Regex = Regex::new(
         r#"^alias(?:\s+-[a-zA-Z0-9]+)*\s+([^\s=]+)='([^']*)'(?:\s*(?:#.*)?)?$"#

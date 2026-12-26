@@ -7,11 +7,12 @@
 //! | Type | Pattern | Multi-line |
 //! |------|---------|------------|
 //! | Alias | `Set-Alias`, `New-Alias` | ❌ |
-//! | EnvVar | `$env:VAR = value` | ❌ |
+//! | EnvVar | `$env:VAR = value` | ✅ Here-string |
 //! | Function | `function Name { ... }` | ✅ Brace counting |
-//! | Source | `. .\file.ps1` | ❌ |
-//! | Comment | `# text` | ✅ Adjacent merging |
-//! | Code | Control structures, other | ✅ Keyword tracking |
+//! | Source | `. .\file.ps1`, `Import-Module name` | ❌ |
+//! | ScriptBlock | `$name = {`, `… \| Cmdlet {` | ✅ Brace counting |
+//! | Comment | `# text`, `<# … #>` | ✅ Adjacent merging, until `#>` |
+//! | Code | Control structures, `class`, `enum`, other | ✅ Keyword tracking, brace counting |
 //!
 //! ## Module Structure
 //!

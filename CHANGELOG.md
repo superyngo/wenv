@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: when a file move ends without a change, the cursor returns to that file (B30)
 - docs: add the `LICENSE` file (MIT) that the README links to (B3)
 - refactor: remove the unused `ShellType::default_config_path` (B27)
+- docs: rewrite PENDING_STATE_MACHINE.md in English against the current parsers, and correct the module docs in `src/parser` (B1)
 
 ### 2026-12-25
 

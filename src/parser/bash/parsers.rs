@@ -16,7 +16,7 @@
 //!
 //! ## Function Detection
 //!
-//! - `detect_function_start(line) -> Option<String>` - Standard function for all shells
+//! - `detect_function_start(line) -> Option<(String, bool)>` - Name, and whether it is anonymous
 //!
 //! ## Adding New Entry Types
 //!
