@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a multi-line `name=( … )` in Bash, such as `plugins=(`, is named after all its lines; blank lines and code after `)` were left out of the name (B32)
 - refactor: remove parser code that only its own tests used: `QuotedValueBuilder`, `CommentBlockBuilder` (now the function `is_standalone_comment`), `Entry::merge_trailing`, unused `PendingBlock` methods and `BoundaryType::Complete` (B31)
 - test: `tests/roundtrip_tests.rs` covers every input of the round-trip audit probe; the audit report names the test instead of a scratch folder (B4)
+- chore: remove the compiled binary `rust_out` from git (B5)
 
 ### 2026-12-25
 

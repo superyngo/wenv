@@ -7,7 +7,6 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 
 | ID | Item | Evidence | Verified | Priority | Effort | Acceptance |
 |---|---|---|---|---|---|---|
-| B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
 | B28 | CI does not run on macOS: `macos-latest` is paused because GitHub had no free runners | `.github/workflows/ci.yml`; run 51862148324, macOS cancelled before any step on every attempt | 2026-12-26 | Medium | S | `macos-latest` is back in the matrix and passes; until then run the checks on a Mac before pushing |
 
 ## Pending verification
@@ -72,4 +71,5 @@ None.
 | B2 | `PARSER_FLOW.md` checked against the parsers and extended with PowerShell; two wrong claims in `ENTRY_MODEL.md` corrected | `ca6ab2e` |
 | B32 | A multi-line `name=( … )` in Bash is named after all its lines, including blank lines and code that join after `)` | `1d8df40` |
 | B31 | Unused parser code removed: `QuotedValueBuilder`, `CommentBlockBuilder`, `Entry::merge_trailing`, and `PendingBlock` methods and the `Complete` boundary that only tests used | `7791f12` |
-| B4 | Every input of the round-trip audit probe is a case in `tests/roundtrip_tests.rs` | commit "test: cover the remaining audit probe inputs in the round-trip test" |
+| B4 | Every input of the round-trip audit probe is a case in `tests/roundtrip_tests.rs` | `a6fea1f` |
+| B5 | `rust_out`, a compiled Mac binary, removed from git | commit "chore: stop tracking the rust_out binary" |
