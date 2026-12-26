@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.22.1] - 2026-12-26
+
 ### 2026-12-26
 
 - fix: Bash and Zsh aliases on one line with `\"` or `'\''` in their value are listed as aliases (B24)
