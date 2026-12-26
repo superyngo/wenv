@@ -9,7 +9,6 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 |---|---|---|---|---|---|---|
 | B1 | Rewrite `PENDING_STATE_MACHINE.md` in English against current code; fix stale `//!` docs | `docs/reference/PENDING_STATE_MACHINE.md` §2 and §5 cite `CodeBlockBuilder`, which no longer exists (`src/parser/builders/` has `CommentBlockBuilder`, `QuotedValueBuilder`); `src/parser/mod.rs` module docs and `src/parser/bash/control.rs` still name it | 2026-11-19 | Low | M | Every symbol named in the doc and in `src/parser/**` `//!` docs exists in `src/` |
 | B2 | Verify `PARSER_FLOW.md` against current parsers | `docs/reference/PARSER_FLOW.md`; `src/parser/pending.rs` `PendingBlock`, `BoundaryType` | 2026-11-20 (symbols exist; claims unchecked) | Low | S | Claims checked; doc covers PowerShell as well as Bash |
-| B3 | Add missing `LICENSE` file | `README.md` links `LICENSE`; `Cargo.toml` `license = "MIT"`; no file in repo | 2026-11-20 | Medium | S | `LICENSE` (MIT) exists at repo root; README link resolves |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
 | B27 | `ShellType::default_config_path` is used only by its own test | `src/model/shell.rs`; found while closing audit L4 | 2026-12-26 | Low | S | Removed, or used |
@@ -70,4 +69,5 @@ None.
 | B20 | Low-severity audit items (audit 2026-12-25 L1–L4, L6–L9); L5 declined: it changes no behaviour and puts the parsers at risk, revisit when a bug has to be fixed in both again | `392d36e`, `6a78139`, `6e62dac`, `d27f696` |
 | B26 | Groups stay open after a file move, a cancelled move and a search; a failed config save reports only the failure | `b5ca69d` |
 | B29 | During a search, moving a file steps from one file or group to the next | `79ce4b8` |
-| B30 | While a file is moved, the target stays on screen and follows Home and End | commit "fix: keep the target of a file move on screen" |
+| B30 | While a file is moved, the target stays on screen and follows Home and End | `114e687` |
+| B3 | `LICENSE` file at the repo root | commit "docs: add the MIT license file" |

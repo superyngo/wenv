@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: moving a file (`m`) during a search steps from one file or group to the next, no longer onto entries (B29)
 - fix: while a file is moved (`m`), the list scrolls with the target, and Home and End pick the first and last row (B30)
 - fix: when a file move ends without a change, the cursor returns to that file (B30)
+- docs: add the `LICENSE` file (MIT) that the README links to (B3)
 
 ### 2026-12-25
 
