@@ -14,6 +14,7 @@ VCS: git
 | [docs/plan/](docs/plan/README.md) | Implementation plans; [BACKLOG.md](docs/plan/BACKLOG.md) is the one live tracker | No | Frozen once shipped (backlog living) |
 | [docs/debug/](docs/debug/README.md) | Defect investigations | No | Frozen once resolved |
 | [docs/audit/](docs/audit/README.md) | Sweeps and verification runs | No | Frozen once addressed |
+| [docs/note/](docs/note/README.md) | Lessons that hold beyond this repo | No | Living |
 | `docs/tmp/` | Scratch; `docs/tmp/*-scratch/` is gitignored, `docs/tmp/archive/` is tracked | No | Disposable |
 
 Root files: [README.md](README.md) (users), [CHANGELOG.md](CHANGELOG.md), [AGENTS.md](AGENTS.md) (agent conduct).
