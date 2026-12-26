@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 2026-12-26
 
 - docs: the three lessons in `docs/note/` are absorbed by the skills repo
+- docs: close backlog row B6; the v0.22.1 release page shows the tag's notes
 
 ## [v0.22.1] - 2026-12-26
 

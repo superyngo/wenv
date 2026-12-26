@@ -11,9 +11,7 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 
 ## Pending verification
 
-| Item | Closed by | Verifies when | Fallback |
-|---|---|---|---|
-| B6 — GitHub Release page showed the commit message instead of the tag's notes: `actions/checkout` before v6.0.2, without a `ref:` input, replaces the annotated tag with its commit. The publish job in `.github/workflows/release.yml` now fetches the tag again before reading it | `fix: show the tag's notes on the GitHub Release page` (2026-12-23) | The next release's page shows the tag's notes without a manual edit | `gh release edit <tag> --notes-file <file>` |
+None.
 
 ## Awaiting external
 
@@ -73,3 +71,4 @@ None.
 | B31 | Unused parser code removed: `QuotedValueBuilder`, `CommentBlockBuilder`, `Entry::merge_trailing`, and `PendingBlock` methods and the `Complete` boundary that only tests used | `7791f12` |
 | B4 | Every input of the round-trip audit probe is a case in `tests/roundtrip_tests.rs` | `a6fea1f` |
 | B5 | `rust_out`, a compiled Mac binary, removed from git | commit "chore: stop tracking the rust_out binary" |
+| B6 | GitHub Release page showed the commit message instead of the tag's notes; verified on the v0.22.1 page, which shows them without a manual edit (run 51878839269) | `b9dd937` |
