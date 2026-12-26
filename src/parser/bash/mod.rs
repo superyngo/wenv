@@ -242,7 +242,9 @@ impl Parser for BashParser {
                         if *parenthesis_count == 0 {
                             let entry = self.build_entry_from_pending(active_block.take().unwrap());
                             // Set as pending to absorb trailing blanks
-                            pending_entry = Some(entry_to_trailing_pending(entry));
+                            let mut pending = entry_to_trailing_pending(entry);
+                            pending.name = None; // named after its final line range
+                            pending_entry = Some(pending);
                         }
                     }
                     BoundaryType::KeywordTracking { ref mut depth } => {
@@ -1412,5 +1414,18 @@ mod tests {
         );
         assert_eq!(funcs[0].name, "foo");
         assert_eq!(funcs[0].end_line, Some(4));
+    }
+
+    #[test]
+    fn test_multiline_parens_name_covers_joined_lines() {
+        for (content, name) in [
+            ("plugins=(\n  git\n)", "L1-L3"),
+            ("plugins=(\n  git\n)\n\n", "L1-L4"),
+            ("plugins=(\n  git\n)\necho x", "L1-L4"),
+            ("# c\nplugins=(\n  git\n)\n\n\nalias a='b'", "L1-L6"),
+        ] {
+            let result = BashParser::new().parse(content);
+            assert_eq!(result.entries[0].name, name, "{content:?}");
+        }
     }
 }

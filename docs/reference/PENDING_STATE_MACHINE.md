@@ -73,8 +73,7 @@ A closed control block becomes pending Code: blank lines and code right after it
 ## Names
 
 A Comment is named after its lines (`#L1-L3`), Code likewise (`L5-L7`), and a class or enum after itself.
-The name is set when the block is output, so it covers the lines that joined later. Exception: a multi-line
-`name=( … )` in Bash is named when it closes, before the blank lines after it join.
+The name is set when the block is output, so it covers the lines that joined later.
 
 ## Example
 

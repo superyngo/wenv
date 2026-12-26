@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - refactor: remove the unused `ShellType::default_config_path` (B27)
 - docs: rewrite PENDING_STATE_MACHINE.md in English against the current parsers, and correct the module docs in `src/parser` (B1)
 - docs: check PARSER_FLOW.md against the parsers and add PowerShell; ENTRY_MODEL.md no longer says that unknown lines are skipped or that blank lines above an entry join it (B2)
+- fix: a multi-line `name=( … )` in Bash, such as `plugins=(`, is named after all its lines; blank lines and code after `)` were left out of the name (B32)
 
 ### 2026-12-25
 
