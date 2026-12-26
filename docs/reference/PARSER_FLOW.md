@@ -59,7 +59,6 @@ The PowerShell parser has no such step; it works line by line.
 | `QuoteCounting` | Alias or EnvVar whose single quote never closes as a statement | EnvVar here-string | Even number of `'`; in PowerShell a line with only `"@` or `'@` |
 | `BlockComment` | — | `<#` | A line with only `#>` |
 | `AdjacentMerging` | `pending_entry` | `pending_entry` | A line that does not join |
-| `Complete` | Not used by the parsers | Not used by the parsers | At once |
 
 In PowerShell, `} else {` closes one block and opens the next, so the depth stays the same, and a control
 keyword may have its `{` on the next line.

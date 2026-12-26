@@ -48,7 +48,7 @@ pub mod patterns;
 
 use crate::model::{Entry, EntryType, ParseResult, ShellType};
 use crate::parser::builders::{
-    count_braces_outside_quotes, count_parens_outside_quotes, CommentBlockBuilder,
+    count_braces_outside_quotes, count_parens_outside_quotes, is_standalone_comment,
 };
 use crate::parser::pending::{
     commit_structured_entry, entry_to_trailing_pending, flush_pending, handle_blank_line,
@@ -348,7 +348,7 @@ impl Parser for BashParser {
             // ------------------------------------------------------------------
             // Handle comment lines (part of pending entry state machine)
             // ------------------------------------------------------------------
-            if CommentBlockBuilder::is_standalone_comment(trimmed) {
+            if is_standalone_comment(trimmed) {
                 if let Some(flushed) = handle_comment_line(&mut pending_entry, line, line_number) {
                     result.add_entry(self.build_entry_from_pending(flushed));
                 }

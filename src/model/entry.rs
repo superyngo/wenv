@@ -110,57 +110,6 @@ impl Entry {
         self
     }
 
-    /// Merge another entry into this one, extending the line range and combining content.
-    ///
-    /// # Merging Rules
-    /// - Updates `end_line` to cover both entries
-    /// - Merges `value` content with newline separator (value contains complete original content)
-    /// - Type upgrade: Comment + non-empty Code -> Code
-    /// - For merged entries, `value` contains all lines (comments, blanks, code)
-    /// - `name` is updated to reflect the merged line range for Comment/Code entries
-    ///
-    /// # Examples
-    /// ```
-    /// // Comment + Alias merging:
-    /// // Entry 1: Comment { value: "# Set up path alias", line_number: 1 }
-    /// // Entry 2: Alias { value: "alias p='pwd'", line_number: 3 }
-    /// // Result: Alias { value: "# Set up path alias\n\nalias p='pwd'", name: "p", line_number: 1, end_line: 3 }
-    /// ```
-    pub fn merge_trailing(&mut self, other: Entry) {
-        // Update end_line to cover the other entry
-        self.end_line = other.end_line.or(other.line_number);
-
-        // Merge value content (contains complete original content including comments, blanks)
-        // value format: lines separated by \n (separator format, not terminator)
-        self.value.push('\n');
-        self.value.push_str(&other.value);
-
-        // Type upgrade: Comment + non-empty Code -> Code
-        // Keep self.value's first line for list display when Comment->Code upgrade happens
-        if self.entry_type == EntryType::Comment
-            && other.entry_type == EntryType::Code
-            && !other.value.is_empty()
-        {
-            self.entry_type = EntryType::Code;
-            // Don't overwrite self.name - preserve Comment's first line identifier
-            // Complete content is now in self.value
-        }
-
-        // Update name to reflect new line range for Comment/Code entries
-        if let (Some(start), Some(end)) = (self.line_number, self.end_line) {
-            let prefix = if self.entry_type == EntryType::Comment {
-                "#L"
-            } else {
-                "L"
-            };
-            if start == end {
-                self.name = format!("{}{}", prefix, start);
-            } else {
-                self.name = format!("{}{}-L{}", prefix, start, end);
-            }
-        }
-    }
-
     /// Check if this is a blank line entry (Code with empty or whitespace-only value).
     pub fn is_blank(&self) -> bool {
         self.entry_type == EntryType::Code && self.value.trim().is_empty()
@@ -262,53 +211,5 @@ mod tests {
 
         let comment = Entry::new(EntryType::Comment, "#L1".into(), "header".into());
         assert!(!comment.is_blank());
-    }
-
-    #[test]
-    fn test_entry_merge_trailing_comment_absorbs_blank() {
-        let mut comment =
-            Entry::new(EntryType::Comment, "#L1".into(), "# Header".into()).with_line_number(1);
-
-        let blank = Entry::new(EntryType::Code, "L2".into(), String::new()).with_line_number(2);
-
-        comment.merge_trailing(blank);
-
-        assert_eq!(comment.entry_type, EntryType::Comment);
-        assert_eq!(comment.line_number, Some(1));
-        assert_eq!(comment.end_line, Some(2));
-        assert_eq!(comment.name, "#L1-L2"); // Comment keeps #L prefix
-                                            // value contains complete content
-        assert_eq!(comment.value, "# Header\n");
-    }
-
-    #[test]
-    fn test_entry_merge_trailing_comment_plus_code() {
-        let mut comment =
-            Entry::new(EntryType::Comment, "#L1".into(), "# Note".into()).with_line_number(1);
-
-        let code =
-            Entry::new(EntryType::Code, "L2".into(), "echo hello".into()).with_line_number(2);
-
-        comment.merge_trailing(code);
-
-        assert_eq!(comment.entry_type, EntryType::Code);
-        assert_eq!(comment.line_number, Some(1));
-        assert_eq!(comment.end_line, Some(2));
-        // value contains complete content (comment + code)
-        assert_eq!(comment.value, "# Note\necho hello");
-        // name preserves Comment's first line identifier but loses #L prefix when upgraded to Code
-        assert_eq!(comment.name, "L1-L2");
-    }
-
-    #[test]
-    fn test_entry_merge_trailing_value() {
-        let mut entry =
-            Entry::new(EntryType::Code, "L1".into(), "line1".into()).with_line_number(1);
-
-        let other = Entry::new(EntryType::Code, "L2".into(), "line2".into()).with_line_number(2);
-
-        entry.merge_trailing(other);
-
-        assert_eq!(entry.value, "line1\nline2");
     }
 }

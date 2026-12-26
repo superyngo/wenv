@@ -15,7 +15,6 @@
 //!
 //! | Type | Description | Examples |
 //! |------|-------------|----------|
-//! | `Complete` | Single-line, already done | `alias x='y'` |
 //! | `BraceCounting` | Track `{` and `}` | `function() { ... }` |
 //! | `ParenthesisCounting` | Track `(` and `)` | `plugins=( ... )` |
 //! | `QuoteCounting` | Track odd/even quotes; marks a PowerShell here-string | Single quote that never closes |
@@ -28,9 +27,6 @@ use crate::model::{Entry, EntryType, ParseResult};
 /// Boundary detection type - determines when a pending block is complete.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BoundaryType {
-    /// Single-line entry, already complete.
-    Complete,
-
     /// Track brace balance `{ }` for functions and control blocks.
     /// Block is complete when brace_count reaches 0.
     BraceCounting {
@@ -162,40 +158,6 @@ impl PendingBlock {
         block
     }
 
-    /// Create a pending block for a multi-line alias.
-    pub fn multiline_alias(
-        name: String,
-        start_line: usize,
-        first_line: &str,
-        quote_count: usize,
-    ) -> Self {
-        let mut block = Self::new(
-            start_line,
-            first_line,
-            BoundaryType::QuoteCounting { quote_count },
-        );
-        block.entry_hint = Some(EntryType::Alias);
-        block.name = Some(name);
-        block
-    }
-
-    /// Create a pending block for a multi-line environment variable.
-    pub fn multiline_env(
-        name: String,
-        start_line: usize,
-        first_line: &str,
-        quote_count: usize,
-    ) -> Self {
-        let mut block = Self::new(
-            start_line,
-            first_line,
-            BoundaryType::QuoteCounting { quote_count },
-        );
-        block.entry_hint = Some(EntryType::EnvVar);
-        block.name = Some(name);
-        block
-    }
-
     /// Create a pending block for a comment.
     pub fn comment(start_line: usize, first_line: &str) -> Self {
         let mut block = Self::new(
@@ -241,62 +203,6 @@ impl PendingBlock {
     pub fn add_line(&mut self, line: &str, line_number: usize) {
         self.lines.push(line.to_string());
         self.end_line = line_number;
-    }
-
-    /// Check if this block is complete based on its boundary type.
-    pub fn is_complete(&self) -> bool {
-        match &self.boundary {
-            BoundaryType::Complete => true,
-            BoundaryType::BraceCounting { brace_count, .. } => *brace_count == 0,
-            BoundaryType::ParenthesisCounting { parenthesis_count } => *parenthesis_count == 0,
-            BoundaryType::QuoteCounting { quote_count } => quote_count % 2 == 0,
-            BoundaryType::KeywordTracking { depth } => *depth == 0,
-            // AdjacentMerging blocks are never "complete" by themselves;
-            // they're completed externally when a non-matching line is seen.
-            BoundaryType::AdjacentMerging { .. } => false,
-            BoundaryType::BlockComment => false,
-        }
-    }
-
-    /// Update brace count for BraceCounting boundary.
-    pub fn update_brace_count(&mut self, open: i32, close: i32) {
-        if let BoundaryType::BraceCounting {
-            ref mut brace_count,
-            ..
-        } = self.boundary
-        {
-            *brace_count += open;
-            *brace_count = (*brace_count).saturating_sub(close);
-        }
-    }
-
-    /// Update parenthesis count for ParenthesisCounting boundary.
-    pub fn update_parenthesis_count(&mut self, open: i32, close: i32) {
-        if let BoundaryType::ParenthesisCounting {
-            ref mut parenthesis_count,
-        } = self.boundary
-        {
-            *parenthesis_count += open;
-            *parenthesis_count = (*parenthesis_count).saturating_sub(close);
-        }
-    }
-
-    /// Update quote count for QuoteCounting boundary.
-    pub fn add_quotes(&mut self, count: usize) {
-        if let BoundaryType::QuoteCounting {
-            ref mut quote_count,
-        } = self.boundary
-        {
-            *quote_count += count;
-        }
-    }
-
-    /// Update depth for KeywordTracking boundary.
-    pub fn update_keyword_depth(&mut self, start_count: usize, end_count: usize) {
-        if let BoundaryType::KeywordTracking { ref mut depth } = self.boundary {
-            *depth = (*depth).saturating_sub(end_count);
-            *depth += start_count;
-        }
     }
 
     /// Get the raw content as a single string (joined by newlines).
@@ -357,17 +263,6 @@ impl PendingBlock {
         self.comment_count += 1;
     }
 
-    /// Check if this pending block represents a structured entry (Alias/EnvVar/Source/Function)
-    /// that is absorbing trailing blank lines.
-    pub fn is_structured_entry(&self) -> bool {
-        matches!(
-            self.entry_hint,
-            Some(EntryType::Alias)
-                | Some(EntryType::EnvVar)
-                | Some(EntryType::Source)
-                | Some(EntryType::Function)
-        )
-    }
     /// Absorb a blank line into this block and mark it as having absorbed blanks
     /// if it is a CodeWithBlanks or Comment block.
     pub fn absorb_blank(&mut self, line: &str, line_number: usize) {
@@ -611,43 +506,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_pending_block_complete() {
-        let block = PendingBlock::new(1, "alias x='y'", BoundaryType::Complete);
-        assert!(block.is_complete());
-    }
-
-    #[test]
-    fn test_pending_block_brace_counting() {
-        let mut block = PendingBlock::function("test".to_string(), 1, "test() {", 1);
-        assert!(!block.is_complete());
-
-        block.update_brace_count(0, 1);
-        assert!(block.is_complete());
-    }
-
-    #[test]
-    fn test_pending_block_quote_counting() {
-        let mut block =
-            PendingBlock::multiline_alias("test".to_string(), 1, "alias test='line1", 1);
-        assert!(!block.is_complete());
-
-        block.add_quotes(1); // closing quote
-        assert!(block.is_complete());
-    }
-
-    #[test]
-    fn test_pending_block_keyword_tracking() {
-        let mut block = PendingBlock::control(1, "if [ -f file ]; then", 1);
-        assert!(!block.is_complete());
-
-        block.update_keyword_depth(0, 1); // fi encountered
-        assert!(block.is_complete());
-    }
-
-    #[test]
     fn test_pending_block_adjacent_merging() {
         let mut block = PendingBlock::comment(1, "# header");
-        assert!(!block.is_complete());
         assert!(block.can_absorb_blank());
         assert!(block.can_absorb_comment());
         assert!(block.can_merge_down());
@@ -667,7 +527,7 @@ mod tests {
 
     #[test]
     fn test_pending_block_raw_content() {
-        let mut block = PendingBlock::new(1, "line1", BoundaryType::Complete);
+        let mut block = PendingBlock::code(1, "line1");
         block.add_line("line2", 2);
         block.add_line("line3", 3);
 

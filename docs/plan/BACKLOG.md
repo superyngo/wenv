@@ -9,7 +9,6 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 |---|---|---|---|---|---|---|
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
-| B31 | Parser code that only its own tests use | `QuotedValueBuilder`, the methods of `CommentBlockBuilder` other than `is_standalone_comment`, `Entry::merge_trailing`, `PendingBlock::{multiline_alias, multiline_env, update_brace_count, update_parenthesis_count, add_quotes, update_keyword_depth}`; found while checking the parser docs (B1, B2) | 2026-12-26 | Low | S | Removed, or used |
 | B28 | CI does not run on macOS: `macos-latest` is paused because GitHub had no free runners | `.github/workflows/ci.yml`; run 51862148324, macOS cancelled before any step on every attempt | 2026-12-26 | Medium | S | `macos-latest` is back in the matrix and passes; until then run the checks on a Mac before pushing |
 
 ## Pending verification
@@ -72,4 +71,5 @@ None.
 | B27 | Unused `ShellType::default_config_path` removed | `04cf1b6` |
 | B1 | `PENDING_STATE_MACHINE.md` in English and matching the code; stale module docs corrected | `765ed58` |
 | B2 | `PARSER_FLOW.md` checked against the parsers and extended with PowerShell; two wrong claims in `ENTRY_MODEL.md` corrected | `ca6ab2e` |
-| B32 | A multi-line `name=( … )` in Bash is named after all its lines, including blank lines and code that join after `)` | commit "fix: name a multi-line name=( … ) after its whole line range" |
+| B32 | A multi-line `name=( … )` in Bash is named after all its lines, including blank lines and code that join after `)` | `1d8df40` |
+| B31 | Unused parser code removed: `QuotedValueBuilder`, `CommentBlockBuilder`, `Entry::merge_trailing`, and `PendingBlock` methods and the `Complete` boundary that only tests used | commit "refactor: remove parser code only its own tests used" |

@@ -19,10 +19,7 @@
 //! │   ├── patterns.rs
 //! │   ├── control.rs
 //! │   └── parsers.rs
-//! └── builders/           - Multi-line entry builders
-//!     ├── mod.rs          - Exports + utility functions
-//!     ├── quoted.rs       - QuotedValueBuilder (multi-line quoted values)
-//!     └── comment.rs      - CommentBlockBuilder (adjacent comments)
+//! └── builders/           - Quote-aware line helpers
 //! ```
 //!
 //! ## Quick Reference
@@ -61,12 +58,6 @@
 //! 2. Add regex pattern in `bash/patterns.rs` or `pwsh/patterns.rs`
 //! 3. Add parse method in `bash/parsers.rs` or `pwsh/parsers.rs`
 //! 4. Integrate into main loop in `bash/mod.rs` or `pwsh/mod.rs`
-//!
-//! ### Adding a new Builder
-//!
-//! 1. Create `builders/new_builder.rs` following existing patterns
-//! 2. Export from `builders/mod.rs`
-//! 3. Use in parser's main loop
 
 mod bash;
 pub mod builders;
@@ -207,6 +198,3 @@ pub fn get_parser(shell_type: ShellType) -> Box<dyn Parser> {
         ShellType::PowerShell => Box::new(PowerShellParser::new()),
     }
 }
-
-// Re-export commonly used items for convenience
-pub use builders::{CommentBlockBuilder, QuotedValueBuilder};

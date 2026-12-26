@@ -1,66 +1,20 @@
-//! # Entry Builders
+//! # Line helpers
 //!
-//! Builders for accumulating multi-line entries during parsing.
+//! Quote-aware helpers shared by the parsers:
 //!
-//! ## Module Structure
-//!
-//! ```text
-//! builders/
-//! ├── mod.rs          - This file: exports + utility functions
-//! ├── quoted.rs       - QuotedValueBuilder for multi-line quoted values
-//! └── comment.rs      - CommentBlockBuilder for adjacent comments
-//! ```
-//!
-//! ## Builder Pattern
-//!
-//! All builders follow this lifecycle:
-//!
-//! 1. **`new(start_line, first_line)`** - Initialize with the first line
-//! 2. **`add_line(line)`** - Accumulate subsequent lines
-//! 3. **`is_complete()`** - Check if block is closed (optional, for some builders)
-//! 4. **`build(entry_type)`** - Produce final `Entry` with line range
-//!
-//! ## Available Builders
-//!
-//! | Builder | Entry Types | Boundary Detection | Line Range |
-//! |---------|-------------|-------------------|------------|
-//! | [`QuotedValueBuilder`] | Alias, EnvVar | Quote counting | ✅ `end_line` |
-//! | [`CommentBlockBuilder`] | Comment | Non-comment line | ✅ `end_line` |
-//!
-//! ## Example: Multi-line Alias
-//!
-//! ```rust,ignore
-//! use crate::parser::builders::QuotedValueBuilder;
-//!
-//! // Check if line starts a multi-line value
-//! if QuotedValueBuilder::has_unclosed_single_quote(line) {
-//!     let mut builder = QuotedValueBuilder::new(name, line_num, line);
-//!     
-//!     while !builder.is_complete() {
-//!         let next = lines.next();
-//!         builder.add_line(next);
-//!     }
-//!     
-//!     let entry = builder.build(EntryType::Alias);
-//!     // entry.line_number = Some(start)
-//!     // entry.end_line = Some(end)
-//! }
-//! ```
-//!
-//! ## Utility Functions
-//!
-//! This module also provides utility functions for quote-aware parsing:
-//!
+//! - [`is_standalone_comment`] - Whether a line is only a comment
 //! - [`count_braces_outside_quotes`] - Count `{` and `}` outside quoted strings
+//! - [`count_parens_outside_quotes`] - Count `(` and `)` outside quoted strings
 //! - [`extract_comment`] - Extract inline comments respecting quotes
 //! - [`strip_quotes`] - Remove surrounding quotes from a value
 
-mod comment;
-mod quoted;
-
-// Re-export builders
-pub use comment::CommentBlockBuilder;
-pub use quoted::QuotedValueBuilder;
+/// Check if a line is a standalone comment (not an inline comment).
+///
+/// A standalone comment is a line where the first non-whitespace
+/// character is `#`. This excludes lines like `alias x='y' # comment`.
+pub fn is_standalone_comment(line: &str) -> bool {
+    line.trim().starts_with('#')
+}
 
 /// Count braces `{` and `}` outside of quoted strings.
 ///
@@ -241,6 +195,14 @@ pub fn strip_quotes(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_is_standalone_comment() {
+        assert!(is_standalone_comment("# comment"));
+        assert!(is_standalone_comment("  # indented"));
+        assert!(!is_standalone_comment("alias x='y' # inline"));
+        assert!(!is_standalone_comment(""));
+    }
 
     #[test]
     fn test_count_braces_simple() {

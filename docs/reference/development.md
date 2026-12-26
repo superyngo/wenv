@@ -101,7 +101,7 @@ In `tests/` directory. Import from crate root: `use wenv::model::...`.
 
 ```rust
 #[test]
-fn test_entry_merge_trailing_comment_absorbs_blank() { ... }
+fn test_can_merge_down_multiple_comments() { ... }
 #[test]
 fn test_build_visible_list_collapsed() { ... }
 ```
