@@ -26,8 +26,8 @@ Current data model for parsed Entries. See [glossary.md](glossary.md) for terms,
 | Comment | `# This is a comment` |
 | Code | `if true; then\n  echo hi\nfi` |
 
-Comments/blank lines that precede a structured Entry merge into it: `value = "# comment\n\nalias foo='bar'"`,
-`entry_type = Alias`, `name = "foo"`.
+A single comment line directly above a structured Entry merges into it: `value = "# comment\nalias foo='bar'"`,
+`entry_type = Alias`, `name = "foo"`. Blank lines after an Entry belong to that Entry.
 
 ## Newline formats
 
@@ -44,7 +44,7 @@ Two newline conventions coexist; confusing them causes off-by-one bugs.
 
 ## Parsing rules
 
-- **Lenient:** unparseable lines are skipped with a warning; parsing continues.
-- **Control-structure aware:** the Bash parser tracks `if`/`while`/`for`/`case` and
-  `{ … }` depth and only extracts top-level definitions. A `{` that never closes is ignored.
+- **Lenient:** a line no rule recognises becomes Code. A block that never closes is kept as Code, with a warning.
+- **Control-structure aware:** the Bash parser tracks control keywords (`if`, `while`, `case`, …) and
+  `{ … }` depth and only extracts top-level definitions. A `{` that never closes does not open a block.
 - **No regex backreferences:** single-, double-, and unquoted aliases use separate patterns.

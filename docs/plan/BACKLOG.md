@@ -7,7 +7,6 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 
 | ID | Item | Evidence | Verified | Priority | Effort | Acceptance |
 |---|---|---|---|---|---|---|
-| B2 | Verify `PARSER_FLOW.md` against current parsers | `docs/reference/PARSER_FLOW.md`; `src/parser/pending.rs` `PendingBlock`, `BoundaryType` | 2026-11-20 (symbols exist; claims unchecked) | Low | S | Claims checked; doc covers PowerShell as well as Bash |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
 | B31 | Parser code that only its own tests use | `QuotedValueBuilder`, the methods of `CommentBlockBuilder` other than `is_standalone_comment`, `Entry::merge_trailing`, `PendingBlock::{multiline_alias, multiline_env, update_brace_count, update_parenthesis_count, add_quotes, update_keyword_depth}`; found while checking the parser docs (B1, B2) | 2026-12-26 | Low | S | Removed, or used |
@@ -72,4 +71,5 @@ None.
 | B30 | While a file is moved, the target stays on screen and follows Home and End | `114e687` |
 | B3 | `LICENSE` file at the repo root | `f98e06e` |
 | B27 | Unused `ShellType::default_config_path` removed | `04cf1b6` |
-| B1 | `PENDING_STATE_MACHINE.md` in English and matching the code; stale module docs corrected | commit "docs: rewrite the pending state machine reference" |
+| B1 | `PENDING_STATE_MACHINE.md` in English and matching the code; stale module docs corrected | `765ed58` |
+| B2 | `PARSER_FLOW.md` checked against the parsers and extended with PowerShell; two wrong claims in `ENTRY_MODEL.md` corrected | commit "docs: check the parser flow reference against the parsers" |
