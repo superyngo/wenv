@@ -175,17 +175,7 @@ impl TuiApp {
             self.mode = AppMode::FilterInput;
         } else {
             // Capture expanded state before filter
-            let files: Vec<bool> = self.profile.files.iter().map(|f| f.expanded).collect();
-            let dirs: Vec<bool> = self
-                .profile
-                .tree
-                .iter()
-                .map(|n| match n {
-                    crate::model::profile::TreeNode::Dir(g) => g.expanded,
-                    _ => false,
-                })
-                .collect();
-            self.expanded_snapshot = Some(crate::tui::state::ExpandedSnapshot { files, dirs });
+            self.expanded_snapshot = Some(crate::tui::state::ExpandedSnapshot::take(&self.profile));
             self.search = Some(crate::tui::search::SearchState::new());
             self.mode = AppMode::FilterInput;
             self.message = None;

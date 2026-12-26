@@ -280,20 +280,7 @@ impl TuiApp {
             AppMode::FilterInput | AppMode::FilterActive => {
                 // Restore expanded state from snapshot, then clear filter
                 if let Some(snap) = self.expanded_snapshot.take() {
-                    for (i, file) in self.profile.files.iter_mut().enumerate() {
-                        if let Some(&v) = snap.files.get(i) {
-                            file.expanded = v;
-                        }
-                    }
-                    let mut dir_i = 0;
-                    for n in &mut self.profile.tree {
-                        if let crate::model::profile::TreeNode::Dir(g) = n {
-                            if let Some(&v) = snap.dirs.get(dir_i) {
-                                g.expanded = v;
-                            }
-                            dir_i += 1;
-                        }
-                    }
+                    snap.restore(&mut self.profile);
                 }
                 self.search = None;
                 self.mode = AppMode::Normal;

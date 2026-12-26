@@ -12,9 +12,9 @@ The single living tracker for open follow-ups. Rows move to **Done** with the cl
 | B3 | Add missing `LICENSE` file | `README.md` links `LICENSE`; `Cargo.toml` `license = "MIT"`; no file in repo | 2026-11-20 | Medium | S | `LICENSE` (MIT) exists at repo root; README link resolves |
 | B4 | Decide the round-trip audit probe: integration test in `tests/` or discard | `docs/audit/2026-09-29-code-audit.md` §Method cites gitignored `docs/tmp/claude-scratch/audit-probe/` (`roundtrip`), a cargo crate importing `wenv` | 2026-11-20 | Low | S | Either a round-trip test exists in `tests/` and is named in `docs/reference/README.md`, or the user accepts the evidence is gone |
 | B5 | Decide on tracked root binary `rust_out` | `rust_out` (Mach-O arm64) tracked at repo root | 2026-11-20 | Low | S | User decision recorded; file untracked or kept intentionally |
-| B26 | Moving a file, or cancelling a move, closes open groups; after a failed config save the message still starts with "File moved" | `action_start_move` (`src/tui/app/placement.rs`) saves one open/closed state per row of the tree, `restore_expanded` reads them per group, so they do not match once a file stands above the group; seen in the built program. The message is by reading (`execute_file_move` goes on after the failed save) | 2026-12-26 | Low | S | An open group stays open after a move and after Esc; a failed save does not claim the move |
 | B27 | `ShellType::default_config_path` is used only by its own test | `src/model/shell.rs`; found while closing audit L4 | 2026-12-26 | Low | S | Removed, or used |
 | B28 | CI does not run on macOS: `macos-latest` is paused because GitHub had no free runners | `.github/workflows/ci.yml`; run 51862148324, macOS cancelled before any step on every attempt | 2026-12-26 | Medium | S | `macos-latest` is back in the matrix and passes; until then run the checks on a Mac before pushing |
+| B29 | While a search is active, moving a file (`m`) one step down stops on an entry, and Enter there says "No change" | `rebuild_list` (`src/tui/app/mod.rs`) opens the matching files again, so entries take up rows between the file headers; `execute_file_move` accepts only headers. Seen in the scenario test for B26 | 2026-12-26 | Low | S | The move steps from one file or group to the next during a search |
 
 ## Pending verification
 
@@ -69,3 +69,4 @@ None.
 | B25 | A top-level `{ … }` block is one entry | `3635b96` |
 | B19 | Scenario tests for every reproduced state bug, including the startup prompts (audit 2026-12-25 M7) | `4035333`, `c987278`, `5ac2733` |
 | B20 | Low-severity audit items (audit 2026-12-25 L1–L4, L6–L9); L5 declined: it changes no behaviour and puts the parsers at risk, revisit when a bug has to be fixed in both again | `392d36e`, `6a78139`, `6e62dac`, `d27f696` |
+| B26 | Groups stay open after a file move, a cancelled move and a search; a failed config save reports only the failure | commit "fix: keep groups open after a move or a search" |

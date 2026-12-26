@@ -756,3 +756,117 @@ fn failed_config_save_keeps_the_list() {
     move_file_down(&mut app, &a);
     assert_eq!(lists(&app).0, ["b", "a", "other"]);
 }
+
+/// Open or closed, for every file and group by name.
+fn open_states(app: &TuiApp) -> std::collections::BTreeMap<String, bool> {
+    let files = app.profile.files.iter();
+    let groups = app.profile.tree.iter().filter_map(|n| match n {
+        TreeNode::Dir(g) => Some((g.source_pattern.clone(), g.expanded)),
+        _ => None,
+    });
+    files
+        .map(|f| (f.path.display().to_string(), f.expanded))
+        .chain(groups)
+        .collect()
+}
+
+fn search_for(app: &mut TuiApp, query: &str) {
+    app.handle_action(Action::Search).unwrap();
+    for c in query.chars() {
+        app.handle_action(Action::SearchInput(c)).unwrap();
+    }
+    app.handle_action(Action::Confirm).unwrap();
+}
+
+/// Files a, b and c around the group g; only a is closed.
+fn app_with_open_group(h: &Home) -> (TuiApp, PathBuf) {
+    let a = h.file("a", "alias qqq=1\n");
+    h.file("g/x", "alias x=1\n");
+    let c = h.file("c", "alias c=1\n");
+    let b = h.file("b", "alias qqq=2\n");
+    let mut app = h.app(&[&a, &h.td.path().join("g"), &c, &b]);
+    app.profile.files[0].expanded = false;
+    app.rebuild_list();
+    (app, a)
+}
+
+#[test]
+fn file_move_keeps_groups_and_files_open() {
+    let h = Home::new();
+    let (mut app, a) = app_with_open_group(&h);
+    let before = open_states(&app);
+
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::StartMove).unwrap();
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(open_states(&app), before, "cancelled");
+
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::StartMove).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    assert_eq!(open_states(&app), before, "dropped where it was");
+
+    move_file_down(&mut app, &a);
+    assert_ne!(app.profile.files[0].path, a);
+    assert_eq!(open_states(&app), before, "moved");
+}
+
+#[test]
+fn leaving_a_search_keeps_groups_and_files_open() {
+    let h = Home::new();
+    let (mut app, _) = app_with_open_group(&h);
+    let before = open_states(&app);
+    search_for(&mut app, "qqq");
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(open_states(&app), before);
+}
+
+#[test]
+fn file_moved_during_a_search_keeps_the_results_and_open_states() {
+    let h = Home::new();
+    let (mut app, a) = app_with_open_group(&h);
+    let before = open_states(&app);
+    search_for(&mut app, "qqq");
+    let results = |app: &TuiApp| -> Vec<String> {
+        app.visible_items
+            .iter()
+            .filter_map(|it| match it {
+                ListItem::Entry(fi, ei) => Some(&app.profile.files[*fi].entries[*ei]),
+                _ => None,
+            })
+            .map(|e| format!("{}={}", e.name, e.value))
+            .collect()
+    };
+    let found = results(&app);
+    assert_eq!(found.len(), 2, "{found:?}");
+    // Its entry stands between its header and the next file
+    go_to_header(&mut app, &a);
+    app.handle_action(Action::StartMove).unwrap();
+    app.handle_action(Action::NavigateDown).unwrap();
+    app.handle_action(Action::NavigateDown).unwrap();
+    app.handle_action(Action::Confirm).unwrap();
+    assert_ne!(app.profile.files[0].path, a);
+    let mut moved = results(&app);
+    moved.sort();
+    assert_eq!(moved, found);
+    app.handle_action(Action::Cancel).unwrap();
+    assert_eq!(open_states(&app), before);
+}
+
+#[test]
+fn failed_config_save_reports_no_move() {
+    let h = Home::new();
+    let (mut app, a) = app_with_open_group(&h);
+    let before = open_states(&app);
+    let dir = app.config.source_path.parent().unwrap().to_path_buf();
+    chmod(&dir, 0o555);
+    move_file_down(&mut app, &a);
+    chmod(&dir, 0o755);
+    let message = app.message.clone().unwrap();
+    let failed = app.messages.fmt("msg_failed_save_config", &[&""]);
+    assert!(message.starts_with(failed.trim()), "{message}");
+    assert_eq!(open_states(&app), before);
+    assert_eq!(app.mode, AppMode::Normal);
+    assert_eq!(app.profile.files[0].path, a);
+    assert_eq!(app.visible_items[app.cursor], ListItem::FileHeader(0));
+}

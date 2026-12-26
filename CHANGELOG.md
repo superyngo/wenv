@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: correct the `--shell` and test commands in the README, `thiserror` in development.md and the scratch folder in CONTEXT.md (audit L6)
 - docs: close backlog rows B19, B20, B24 and B25, the plan for the remaining audit items and the 2026-12-25 audit; decline audit L5; add B27
 - ci: pause the macOS job, because GitHub had no free runners (B28)
+- fix: open groups stay open after moving a file, cancelling the move or leaving a search (B26)
+- fix: moving a file during a search keeps the matching entries in the list (B26)
+- fix: when the config cannot be saved, moving a file reports only the failure, no longer "File moved" (B26)
 
 ### 2026-12-25
 

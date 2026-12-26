@@ -219,7 +219,7 @@ impl TuiApp {
 
             let Some(tgt_pat) = target else {
                 // No change — just restore expanded states
-                self.restore_expanded(&fms.saved_expanded);
+                fms.saved_expanded.restore(&mut self.profile);
                 let return_mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
                 let in_filter = matches!(return_mode, AppMode::FilterInput | AppMode::FilterActive);
                 self.mode = if in_filter {
@@ -246,7 +246,7 @@ impl TuiApp {
                 _ => Some(self.messages.get("msg_file_not_in_config_reorder")),
             };
             if let Some(msg) = abort_msg {
-                self.restore_expanded(&fms.saved_expanded);
+                fms.saved_expanded.restore(&mut self.profile);
                 self.exit_file_move_mode();
                 self.message = Some(msg.into());
                 return;
@@ -266,56 +266,21 @@ impl TuiApp {
                     paths.insert(if from < to { tp_now + 1 } else { tp_now }, item);
                 }
             }
+            fms.saved_expanded.restore(&mut self.profile);
             if let Err(e) = self.config.save() {
                 self.restore_config_paths(old_paths);
+                self.exit_file_move_mode();
+                self.cursor_to_file(fms.original_fi);
                 self.message = Some(self.messages.fmt("msg_failed_save_config", &[&e]));
+                return;
             }
-            // Expanded states were saved by index; carry them across the reload by identity
-            let file_exp: Vec<(std::path::PathBuf, bool)> = self
-                .profile
-                .files
-                .iter()
-                .enumerate()
-                .map(|(i, f)| {
-                    (
-                        f.path.clone(),
-                        fms.saved_expanded
-                            .files
-                            .get(i)
-                            .copied()
-                            .unwrap_or(f.expanded),
-                    )
-                })
-                .collect();
-            let dir_patterns: Vec<String> = self
-                .profile
-                .tree
-                .iter()
-                .filter_map(|n| match n {
-                    crate::model::profile::TreeNode::Dir(g) => Some(g.source_pattern.clone()),
-                    _ => None,
-                })
-                .collect();
+            // The reload keeps what is open; leaving the mode then searches the new order
+            let reloaded = self.reload_profile();
             self.exit_file_move_mode();
-            if let Err(e) = self.reload_profile() {
+            if let Err(e) = reloaded {
                 self.message = Some(self.messages.fmt("msg_reload_failed", &[&e]));
                 return;
             }
-            for f in &mut self.profile.files {
-                if let Some((_, e)) = file_exp.iter().find(|(p, _)| *p == f.path) {
-                    f.expanded = *e;
-                }
-            }
-            for n in &mut self.profile.tree {
-                if let crate::model::profile::TreeNode::Dir(g) = n {
-                    if let Some(pos) = dir_patterns.iter().position(|p| *p == g.source_pattern) {
-                        if let Some(&v) = fms.saved_expanded.dirs.get(pos) {
-                            g.expanded = v;
-                        }
-                    }
-                }
-            }
-            self.rebuild_list();
 
             // Place cursor on the moved file's new header
             let cursor_pos = self
@@ -348,10 +313,20 @@ impl TuiApp {
         }
     }
 
+    /// Place the cursor on the header of a file.
+    fn cursor_to_file(&mut self, fi: usize) {
+        self.cursor = self
+            .visible_items
+            .iter()
+            .position(|item| matches!(item, ListItem::FileHeader(i) if *i == fi))
+            .unwrap_or(0);
+        self.clamp_scroll_offset();
+    }
+
     /// Cancel file move: restore expanded states
     pub(super) fn cancel_file_move(&mut self) {
         if let Some(fms) = self.file_move_state.take() {
-            self.restore_expanded(&fms.saved_expanded);
+            fms.saved_expanded.restore(&mut self.profile);
             let return_mode = self.previous_mode.take().unwrap_or(AppMode::Normal);
             let in_filter = matches!(return_mode, AppMode::FilterInput | AppMode::FilterActive);
             self.mode = if in_filter {
@@ -364,33 +339,8 @@ impl TuiApp {
             } else {
                 self.rebuild_list();
             }
-            // Place cursor on original file's header
-            let cursor_pos = self
-                .visible_items
-                .iter()
-                .position(|item| matches!(item, ListItem::FileHeader(fi) if *fi == fms.original_fi))
-                .unwrap_or(0);
-            self.cursor = cursor_pos;
-            self.clamp_scroll_offset();
+            self.cursor_to_file(fms.original_fi);
             self.message = Some(self.messages.get("msg_file_move_cancelled").into());
-        }
-    }
-
-    /// Restore per-file and per-dir expanded states from a snapshot
-    pub(super) fn restore_expanded(&mut self, snap: &crate::tui::state::ExpandedSnapshot) {
-        for (i, file) in self.profile.files.iter_mut().enumerate() {
-            if let Some(&expanded) = snap.files.get(i) {
-                file.expanded = expanded;
-            }
-        }
-        let mut dir_i = 0;
-        for n in &mut self.profile.tree {
-            if let crate::model::profile::TreeNode::Dir(g) = n {
-                if let Some(&v) = snap.dirs.get(dir_i) {
-                    g.expanded = v;
-                }
-                dir_i += 1;
-            }
         }
     }
 
@@ -534,21 +484,7 @@ impl TuiApp {
                 self.message = Some(self.messages.get("msg_only_one_file_move").into());
                 return;
             }
-            let saved_expanded_files: Vec<bool> =
-                self.profile.files.iter().map(|f| f.expanded).collect();
-            let saved_expanded_dirs: Vec<bool> = self
-                .profile
-                .tree
-                .iter()
-                .map(|n| match n {
-                    crate::model::profile::TreeNode::Dir(g) => g.expanded,
-                    _ => false,
-                })
-                .collect();
-            let saved_expanded = crate::tui::state::ExpandedSnapshot {
-                files: saved_expanded_files,
-                dirs: saved_expanded_dirs,
-            };
+            let saved_expanded = crate::tui::state::ExpandedSnapshot::take(&self.profile);
             self.profile.toggle_all(false);
             self.rebuild_list();
             // Find cursor for the file header after collapse

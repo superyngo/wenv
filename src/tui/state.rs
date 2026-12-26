@@ -1,5 +1,9 @@
 //! TUI application state types
 
+use crate::model::profile::{ShellProfile, TreeNode};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AppMode {
     Normal,
@@ -68,14 +72,46 @@ pub struct TextInputState {
     pub purpose: InputPurpose,
 }
 
+/// Which files and groups are open, by path and source pattern: positions change when a
+/// file moves.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExpandedSnapshot {
-    pub files: Vec<bool>,
-    pub dirs: Vec<bool>,
+    files: HashMap<PathBuf, bool>,
+    dirs: HashMap<String, bool>,
+}
+
+impl ExpandedSnapshot {
+    pub fn take(profile: &ShellProfile) -> Self {
+        let files = profile.files.iter();
+        let groups = profile.tree.iter().filter_map(|n| match n {
+            TreeNode::Dir(g) => Some((g.source_pattern.clone(), g.expanded)),
+            _ => None,
+        });
+        Self {
+            files: files.map(|f| (f.path.clone(), f.expanded)).collect(),
+            dirs: groups.collect(),
+        }
+    }
+
+    /// Files and groups that are not in the snapshot stay as they are.
+    pub fn restore(&self, profile: &mut ShellProfile) {
+        for f in &mut profile.files {
+            if let Some(&expanded) = self.files.get(&f.path) {
+                f.expanded = expanded;
+            }
+        }
+        for n in &mut profile.tree {
+            if let TreeNode::Dir(g) = n {
+                if let Some(&expanded) = self.dirs.get(&g.source_pattern) {
+                    g.expanded = expanded;
+                }
+            }
+        }
+    }
 }
 
 pub struct FileMovingState {
     pub original_fi: usize,               // file index being moved
     pub insertion_cursor: usize,          // visible-list index for drop target
-    pub saved_expanded: ExpandedSnapshot, // original expanded state per file + dirs
+    pub saved_expanded: ExpandedSnapshot, // what was open before the move
 }

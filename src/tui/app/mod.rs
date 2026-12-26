@@ -660,10 +660,7 @@ mod add_pattern_tests {
         app.file_move_state = Some(FileMovingState {
             original_fi: fi,
             insertion_cursor: cursor,
-            saved_expanded: crate::tui::state::ExpandedSnapshot {
-                files: vec![false; app.profile.files.len()],
-                dirs: vec![true],
-            },
+            saved_expanded: crate::tui::state::ExpandedSnapshot::take(&app.profile),
         });
         app.previous_mode = Some(AppMode::Normal);
         app.mode = AppMode::MovingFile;
